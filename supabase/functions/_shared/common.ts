@@ -4,6 +4,7 @@ import { createClient, type SupabaseClient } from "npm:@supabase/supabase-js@2.4
 
 export const ALLOWED_ORIGINS = [
   "https://portal.chromaticmaterials.com",
+  "https://chromatic-portal.pages.dev",
   "http://localhost:5173",
 ];
 

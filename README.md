@@ -30,6 +30,7 @@ npm run build
 
 ## Cloudflare Pages
 
+- Project `chromatic-portal`, live at https://chromatic-portal.pages.dev. Builds `main` only.
 - Build command: `npm install && npm run check`
 - Output folder: `dist`
 - `public/_redirects` sends every path to the app; `public/_headers` sets the security headers.

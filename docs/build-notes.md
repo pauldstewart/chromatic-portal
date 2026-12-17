@@ -44,5 +44,8 @@ source of the requirements; this records how they were met.
 - Steps 5 to 8: 2026 import, payslips, documents, final 390 px / 1280 px pass.
 - Chromatic's own email sender (custom SMTP). Until then Supabase's built-in sender is used, which is
   limited to a few emails an hour.
-- GitHub repository, Cloudflare Pages site and the portal.chromaticmaterials.com address.
+- The portal.chromaticmaterials.com address. The site is live at https://chromatic-portal.pages.dev
+  (Cloudflare Pages project `chromatic-portal`, builds `main` only, no preview builds). Sign-in emails
+  link to the pages.dev address for now: once the custom address works, set Supabase Auth's site URL
+  back to https://portal.chromaticmaterials.com and add it to the Pages project's custom domains.
 - Loading the bank holidays automatically each year (today it's the Load from GOV.UK button).
