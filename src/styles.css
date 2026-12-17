@@ -280,3 +280,11 @@ fieldset.plain { border: 0; margin: 0; padding: 0; min-width: 0; display: flex; 
 .sent-group:first-of-type { border-top: 0; padding-top: 0; }
 .sent-group summary { cursor: pointer; min-height: 32px; font-size: 15px; }
 .sent-group .list { margin-top: 10px; }
+
+/* Documents */
+.doc-cards { display: flex; flex-wrap: wrap; gap: 12px; }
+.doc-card { flex: 1 1 220px; min-width: 0; border: 1px solid var(--line-2); border-radius: 12px; padding: 14px; display: flex; flex-direction: column; gap: 6px; overflow-wrap: anywhere; }
+.doc-card .small { color: var(--muted); }
+.doc-card.warn { border-color: #F3C9A4; background: #FFF8F1; }
+.doc-card.warn .small, .doc-card.warn .doc-type { color: var(--amber); }
+.doc-type { font-size: 12px; font-weight: 600; color: var(--muted); }

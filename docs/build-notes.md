@@ -61,6 +61,29 @@ source of the requirements; this records how they were met.
     when), and the right one can then be sent. One live payslip per person per month, one P60 per
     tax year. Sending and pulling back are in the audit log; the uploader is the signed-in person.
 
+- Step 7 documents (migration `documents`):
+  - Documents page: Company documents (open, download, and Read and confirm: opening the document
+    shows I've read it, which records the confirmation), My documents (certificates show when they
+    run out), and for managers a Who's read panel for each document that asks for it, and Staff
+    documents for one person at a time.
+  - Upload a document: staff file their own certificate, fit note or other paper. Managers also add
+    company documents (handbook, policy, training, other; Managers only; Ask everyone to read and
+    confirm, with an optional confirm-by date) and file contracts, certificates, fit notes or
+    other papers for anyone. PDF, JPG, PNG, HEIC or Word, up to 25 MB.
+  - Instead of document emails, Home shows each person what they still have to read and confirm,
+    and certificates running out within two months (`CERT_WARN_DAYS`) or already run out: their
+    own, and for managers everyone's. "Remind who hasn't" on the design isn't needed: everyone who
+    hasn't confirmed sees it on Home until they do.
+  - Fit notes are seen only by managers and the person. Managers remove documents; a removed one
+    stays on record for managers but nobody else can see or open it. A document can't be moved to
+    someone else or pointed at another file afterwards. The uploader is the signed-in person.
+    Uploads, changes, removals and confirmations are in the audit log.
+  - Files open through links that run out after 60 seconds, made in the browser; storage makes one
+    only if the row rules let that person see the document. Opening a document isn't logged (the
+    brief asks for that for payslips only).
+  - The design's "Health and safety" type isn't one of the document types in the brief's data
+    section, so such documents go in as Policy.
+
 ## Choices made where the brief left room
 
 - Set-up links last 24 hours, not 7 days: Supabase Auth's links can't last longer than 24 hours.
@@ -89,8 +112,7 @@ source of the requirements; this records how they were met.
 
 - A way for managers to add leave for someone else (for example leave more than 31 days back).
   Request leave tells staff to ask a manager, but there is no screen for it yet.
-- Steps 7 and 8: documents, final 390 px / 1280 px pass. The brief's other emails (document to
-  read, reminders, certificates running out) become notices in the portal, on Home.
+- Step 8: the final 390 px / 1280 px pass.
 - The brief's payroll question, which payroll software: still open. Its PDFs carry names only.
   A file with only an initial ("P Stewart") or a nickname is kept back for payroll to pick the person.
 - The portal.chromaticmaterials.com address. The site is live at https://chromatic-portal.pages.dev

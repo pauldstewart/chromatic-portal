@@ -194,6 +194,50 @@ select pg_temp.check((select count(*) from public.documents) = 1, 'managers see 
 select pg_temp.check((select count(*) from public.team_balances(2030)) = 4, 'managers see everyone in team balances');
 reset role;
 
+-- ---- Documents: company documents, read and confirm, removal ----
+set role authenticated; set request.jwt.claim.sub = '00000000-0000-0000-0000-00000000000c';
+insert into public.documents (scope, doc_type, title, file_path, owner_employee_id, uploaded_by)
+values ('personal', 'certificate', 'Forklift licence', '10000000-0000-0000-0000-00000000000c/cert.pdf', '10000000-0000-0000-0000-00000000000c', '10000000-0000-0000-0000-00000000000d');
+select pg_temp.check((select uploaded_by from public.documents where title = 'Forklift licence') = '10000000-0000-0000-0000-00000000000c', 'the uploader is the signed-in person');
+reset role;
+set role authenticated; set request.jwt.claim.sub = '00000000-0000-0000-0000-00000000000b';
+insert into public.documents (scope, doc_type, title, file_path, needs_confirming, confirm_by) values
+  ('company', 'handbook', 'Staff handbook', 'company/handbook.pdf', true, '2030-01-29');
+insert into public.documents (scope, doc_type, title, file_path, visible_to) values
+  ('company', 'policy', 'Managers guide', 'company/managers.pdf', 'managers');
+insert into public.documents (scope, doc_type, title, file_path, archived_at) values
+  ('company', 'policy', 'Old policy', 'company/old.pdf', null);
+update public.documents set archived_at = now() where title = 'Old policy';
+select pg_temp.fails($$update public.documents set owner_employee_id = '10000000-0000-0000-0000-00000000000d' where title = 'Forklift licence'$$,
+  'Remove it and upload', 'a document cannot be moved to someone else');
+reset role;
+insert into storage.objects (bucket_id, name) values
+  ('documents', 'company/handbook.pdf'), ('documents', 'company/managers.pdf'), ('documents', 'company/old.pdf'),
+  ('documents', '10000000-0000-0000-0000-00000000000c/cert.pdf'), ('documents', '10000000-0000-0000-0000-00000000000c/left-over.pdf');
+set role authenticated; set request.jwt.claim.sub = '00000000-0000-0000-0000-00000000000c';
+select pg_temp.check((select string_agg(title, ',' order by title) from public.documents where scope = 'company') = 'Staff handbook',
+  'staff see company documents for everyone, not managers-only or removed ones');
+select pg_temp.check((select string_agg(name, ',' order by name) from storage.objects where bucket_id = 'documents' and name like 'company/%') = 'company/handbook.pdf',
+  'staff open only the company files they can see');
+insert into public.document_confirmations (document_id, employee_id)
+  select id, '10000000-0000-0000-0000-00000000000c' from public.documents where title = 'Staff handbook';
+select pg_temp.fails($$insert into public.document_confirmations (document_id, employee_id) select id, '10000000-0000-0000-0000-00000000000d' from public.documents where title = 'Staff handbook'$$,
+  'row-level security', 'nobody confirms for someone else');
+select pg_temp.fails($$insert into public.document_confirmations (document_id, employee_id) select id, '10000000-0000-0000-0000-00000000000c' from public.documents where title = 'Fit note'$$,
+  'row-level security', 'only documents that ask for it are confirmed');
+delete from storage.objects where bucket_id = 'documents';
+reset role;
+select pg_temp.check((select string_agg(name, ',' order by name) from storage.objects where bucket_id = 'documents' and name like '10000000-0000-0000-0000-00000000000c/%')
+  = '10000000-0000-0000-0000-00000000000c/cert.pdf', 'staff tidy away only their own unused files, never a filed document');
+select pg_temp.check(exists (select 1 from public.audit_log where table_name = 'document_confirmations'), 'read-and-confirm is in the audit log');
+set role authenticated; set request.jwt.claim.sub = '00000000-0000-0000-0000-00000000000d';
+select pg_temp.check((select count(*) from public.document_confirmations) = 0, 'staff see only their own confirmations');
+reset role;
+set role authenticated; set request.jwt.claim.sub = '00000000-0000-0000-0000-00000000000b';
+select pg_temp.check((select count(*) from public.document_confirmations) = 1, 'managers see who has confirmed');
+select pg_temp.check((select count(*) from public.documents where scope = 'company') = 3, 'managers see removed and managers-only documents too');
+reset role;
+
 -- ---- Archived people see nothing at once ----
 update public.employees set archived_at = now() where first_name = 'Ryan';
 set role authenticated; set request.jwt.claim.sub = '00000000-0000-0000-0000-00000000000d';

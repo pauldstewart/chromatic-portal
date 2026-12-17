@@ -6,6 +6,7 @@ import { usePublicHolidays, useSettings, yearStartOf } from "../lib/settings";
 import { addDays, formatDayMonth, formatLong, formatRange, formatWeekdayDayMonth, leaveYearOf, todayISO } from "../lib/dates";
 import { daysWord, formatDays } from "../lib/leave";
 import { showMonthName } from "../lib/payslips";
+import { CERT_WARN_DAYS, expiryState } from "../lib/documents";
 
 type Balance = {
   allowance: number; carried_over: number; carry_over_use_by: string; carried_lapsed: number;
@@ -40,6 +41,9 @@ export function Home() {
   const [waitingForMe, setWaitingForMe] = useState(0);
   // Only which month, and whether it's been opened: never any figures.
   const [payslip, setPayslip] = useState<{ pay_month: string; first_opened_at: string | null } | null>(null);
+  // Instead of document emails: what to read and confirm, and certificates running out.
+  const [toRead, setToRead] = useState<{ id: string; title: string; confirm_by: string | null }[]>([]);
+  const [certs, setCerts] = useState<{ id: string; title: string; expires_on: string; owner: string | null }[]>([]);
   const holidays = usePublicHolidays(today, addDays(today, 400));
 
   useEffect(() => {
@@ -59,6 +63,26 @@ export function Home() {
       .eq("employee_id", me.id).not("sent_at", "is", null).is("pulled_back_at", null)
       .order("pay_month", { ascending: false }).limit(1)
       .then(({ data }) => setPayslip(data?.[0] ?? null));
+    Promise.all([
+      supabase.from("documents").select("id, title, confirm_by").eq("needs_confirming", true).is("archived_at", null)
+        .order("confirm_by", { ascending: true, nullsFirst: false }),
+      supabase.from("document_confirmations").select("document_id").eq("employee_id", me.id),
+    ]).then(([d, c]) => {
+      const done = new Set((c.data ?? []).map((x) => x.document_id));
+      setToRead(((d.data ?? []) as { id: string; title: string; confirm_by: string | null }[]).filter((x) => !done.has(x.id)));
+    });
+    // Your own certificates, and for managers everyone's.
+    let q = supabase.from("documents").select("id, title, expires_on, owner_employee_id, employees:owner_employee_id(first_name, last_name)")
+      .eq("doc_type", "certificate").is("archived_at", null).not("expires_on", "is", null)
+      .lte("expires_on", addDays(today, CERT_WARN_DAYS)).order("expires_on");
+    if (!me.is_manager) q = q.eq("owner_employee_id", me.id);
+    q.then(({ data }) => setCerts(((data ?? []) as unknown as {
+      id: string; title: string; expires_on: string; owner_employee_id: string;
+      employees: { first_name: string; last_name: string } | null;
+    }[]).map((x) => ({
+      id: x.id, title: x.title, expires_on: x.expires_on,
+      owner: x.owner_employee_id === me.id || !x.employees ? null : `${x.employees.first_name} ${x.employees.last_name}`.trim(),
+    }))));
     if (me.is_manager) {
       supabase.from("leave_requests").select("id", { count: "exact", head: true }).eq("status", "waiting").neq("employee_id", me.id)
         .then(({ count }) => setWaitingForMe(count ?? 0));
@@ -153,6 +177,29 @@ export function Home() {
           </section>
         )}
       </div>
+
+      {(toRead.length > 0 || certs.length > 0) && (
+        <section className="card" aria-labelledby="docs-title">
+          <div className="card-head">
+            <h2 id="docs-title">Documents</h2>
+            <Link to="/documents" style={{ fontSize: 14, fontWeight: 500 }}>Open documents</Link>
+          </div>
+          {toRead.map((d) => (
+            <p key={d.id} className="note">
+              Please read and confirm <strong>{d.title}</strong>{d.confirm_by ? `${d.confirm_by < today ? ", which was due" : " by"} ${formatWeekdayDayMonth(d.confirm_by)}` : ""}.
+            </p>
+          ))}
+          {certs.map((c) => {
+            const ex = expiryState(c.expires_on, today);
+            return (
+              <p key={c.id} className={`note${ex?.level === "gone" ? " bad" : ""}`}>
+                {c.owner ? `${c.owner}'s` : "Your"} {c.title} {ex?.level === "gone" ? "ran out" : "runs out"} on {formatDayMonth(c.expires_on)}.
+                {!c.owner ? " Upload the new one when you have it." : ""}
+              </p>
+            );
+          })}
+        </section>
+      )}
 
       {((me.is_manager && next) || payslip) && (
         <div className="row">

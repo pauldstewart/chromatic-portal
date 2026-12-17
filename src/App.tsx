@@ -6,7 +6,6 @@ import { SetPassword } from "./pages/SetPassword";
 import { Home } from "./pages/Home";
 import { Employees } from "./pages/Employees";
 import { Settings } from "./pages/Settings";
-import { NotReady } from "./pages/NotReady";
 import { Leave } from "./pages/Leave";
 import { MyLeave } from "./pages/MyLeave";
 import { RequestLeave } from "./pages/RequestLeave";
@@ -14,6 +13,7 @@ import { PublicHolidays } from "./pages/PublicHolidays";
 import { Approvals } from "./pages/Approvals";
 import { Payslips } from "./pages/Payslips";
 import { PayslipUpload } from "./pages/PayslipUpload";
+import { Documents } from "./pages/Documents";
 
 function SignedIn() {
   const { loading, session, me, blocked } = useSession();
@@ -49,7 +49,7 @@ export function App() {
         <Route path="/leave/public-holidays" element={<PublicHolidays />} />
         <Route path="/payslips" element={<Payslips />} />
         <Route path="/payslips/upload" element={<Only when={(m) => m.is_payroll}><PayslipUpload /></Only>} />
-        <Route path="/documents" element={<NotReady title="Documents" />} />
+        <Route path="/documents" element={<Documents />} />
         <Route path="/approvals" element={<Only when={(m) => m.is_manager}><Approvals /></Only>} />
         <Route path="/employees" element={<Only when={(m) => m.is_admin}><Employees /></Only>} />
         <Route path="/settings" element={<Only when={(m) => m.is_admin}><Settings /></Only>} />
