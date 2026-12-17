@@ -32,6 +32,8 @@ source of the requirements; this records how they were met.
   for managers (approve, decline with a reason, cover, week at a glance, approved leave with Cancel,
   decided recently), and sickness recording for managers on the Leave page.
 
+- No 2026 import (Paul, 17 Dec 2026): nothing comes over from the Holidays sheet. Everyone starts
+  2027 fresh, with no 2026 history and no days carried over. The sheet stays as the record of 2026.
 - Approvers (Paul, 17 Dec 2026): Paul and Mick both approve leave; each one's own requests go to the
   other (any manager decides, never their own request).
 - Instead of leave emails: managers see waiting requests in the Approvals count and on Home; the
@@ -66,7 +68,7 @@ source of the requirements; this records how they were met.
 
 - A way for managers to add leave for someone else (for example leave more than 31 days back).
   Request leave tells staff to ask a manager, but there is no screen for it yet.
-- Steps 5 to 8: 2026 import, payslips, documents, final 390 px / 1280 px pass. The brief's other
+- Steps 6 to 8: payslips, documents, final 390 px / 1280 px pass. The brief's other
   emails (payslip ready, document to read, reminders, certificates running out) become notices in
   the portal, on Home.
 - The portal.chromaticmaterials.com address. The site is live at https://chromatic-portal.pages.dev
