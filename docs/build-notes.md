@@ -92,6 +92,11 @@ source of the requirements; this records how they were met.
   long names instead of widening a table; a list value that wraps stays on the right; the phone
   menu says My leave, like the tab and the page.
 
+- Test data removed (Paul, 17 Dec 2026): the test people (Testadmin, Testchris, Testmick), their
+  sign-ins, leave, sickness, allowances, payslips, P60s and documents, every stored file, and the
+  audit rows about them. Kept: Paul's account and its audit rows, the settings, and the bank
+  holidays with the audit rows of loading them.
+
 ## Choices made where the brief left room
 
 - Set-up links last 24 hours, not 7 days: Supabase Auth's links can't last longer than 24 hours.
