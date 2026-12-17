@@ -223,7 +223,7 @@ export function PayslipUpload() {
           <button type="button" className="btn" onClick={() => input.current?.click()} disabled={busy || !people}>{people ? "Choose files" : "Loading…"}</button>
           <input ref={input} type="file" accept="application/pdf,.pdf" multiple hidden
             onChange={(e) => { addFiles(e.target.files); e.target.value = ""; }} />
-          <p className="small muted">One PDF per person. Files are matched by the employee number in the file name, or by name.</p>
+          <p className="small muted">One PDF per person. Each file is matched by the person's first and last name in the file name.</p>
         </div>
         {rejected.length > 0 && (
           <div className="note bad">{rejected.map((r) => <p key={r}>{r}</p>)}</div>

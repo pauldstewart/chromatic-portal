@@ -45,9 +45,11 @@ source of the requirements; this records how they were met.
     until first opened), Year-end forms (P60), and a Private to you note. Home shows "Your
     December payslip is ready" until it's opened. No figures anywhere.
   - Upload payslips (payroll only, `/payslips/upload`): pick Payslips or P60s and the month or tax
-    year, drop the PDFs, check each with Preview, then Send. Each file is matched by an employee
-    number in its file name (leading zeros ignored, so `EMP007` matches 7), or failing that by both
-    first and last name. A file with no match, an unknown number, a second file for the same
+    year, drop the PDFs, check each with Preview, then Send. Payroll's PDFs carry names, not
+    employee numbers (Paul, 17 Dec 2026), so each file is matched by the person's first and last name
+    in the file name, in any order and with any separators ("Stewart, Paul", "paul_stewart").
+    Numbers in a named file are taken as dates. An employee number is used only when no name is
+    found, or to tell apart two people with the same name. A file with no match, an unknown number, a second file for the same
     person, or someone who already has one for that month is kept back until payroll picks the
     person or removes it. Sent ones are listed by month with opened N of M, View and Pull back.
   - Files only open through `payslip-file`: it checks the person asking (the person it was sent to,
@@ -89,9 +91,8 @@ source of the requirements; this records how they were met.
   Request leave tells staff to ask a manager, but there is no screen for it yet.
 - Steps 7 and 8: documents, final 390 px / 1280 px pass. The brief's other emails (document to
   read, reminders, certificates running out) become notices in the portal, on Home.
-- The brief's payroll question: which payroll software, and whether its PDFs carry the employee
-  number in the file name. Matching handles numbers or names; fill in each person's employee
-  number on Employees to match by number.
+- The brief's payroll question, which payroll software: still open. Its PDFs carry names only.
+  A file with only an initial ("P Stewart") or a nickname is kept back for payroll to pick the person.
 - The portal.chromaticmaterials.com address. The site is live at https://chromatic-portal.pages.dev
   (Cloudflare Pages project `chromatic-portal`, builds `main` only, no preview builds). Set-up links
   use the address the admin's browser is on. Once the custom address works, set Supabase Auth's site URL
