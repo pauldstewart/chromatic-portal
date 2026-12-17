@@ -111,7 +111,13 @@ source of the requirements; this records how they were met.
 - Team balances: managers and admins see everyone's; staff see only their own row (database rule,
   migration `team_balances_own_row`). Staff still see who is off on the team calendar, without
   sickness, notes or reasons.
-- On a phone the team calendar is a list of the days when someone is off, closed or short.
+- The team calendar is one continuous strip of days (17 Dec 2026). It pans by mouse drag, swipe,
+  sideways trackpad scroll, Shift + wheel and the left/right arrow keys; the Person column stays put.
+  The heading shows the month that fills most of the view, and "days left" and the managers'
+  balances follow that month's leave year. ‹ › go to the 1st of the month before or after, Today
+  shows today with about a week before it. It loads two months back and four ahead, then two more
+  months as the view nears either end. Phones show the same strip with 36 px day columns (it was
+  a list of days before).
 - "Add to my phone's calendar" downloads a calendar file of the closure days for the year shown.
   A live calendar feed would need a public link per person; not built.
 - The leave pages say "Public holidays" (as the phone menu does); the brief's naming question is still open.

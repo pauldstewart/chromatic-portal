@@ -1,20 +1,20 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { supabase, plainError } from "../lib/supabase";
 import { useSession } from "../lib/session";
-import { usePublicHolidays, useSettings, yearStartOf } from "../lib/settings";
-import { eachDay, formatShort, isoWeekday, leaveYearOf, leaveYearRange, todayISO, type ISODate } from "../lib/dates";
-import { formatDays } from "../lib/leave";
+import { useSettings, usePublicHolidays, yearStartOf, type PublicHoliday } from "../lib/settings";
+import { addDays, eachDay, formatShort, isoWeekday, leaveYearOf, leaveYearRange, todayISO, type ISODate } from "../lib/dates";
+import { daysWord, formatDays } from "../lib/leave";
+import { chunkAfter, chunkBefore, initialRange } from "../lib/dayStrip";
 import {
-  csvCell, download, employedOn, entryAmount, fetchCalendar, fetchTeamBalances, formatMonth, inCount, isWorkingDay,
-  monthRange, partLabel, shiftMonth, shortNames, usePeople, type CalendarEntry, type Person, type TeamBalance,
+  csvCell, download, employedOn, fetchCalendar, fetchTeamBalances, formatMonth, inCount, isWorkingDay,
+  monthRange, shiftMonth, shortNames, usePeople, type CalendarEntry, type Person, type TeamBalance,
 } from "../lib/leaveData";
 import { LeaveTabs } from "../components/LeaveTabs";
+import { TeamStrip } from "../components/TeamStrip";
 
 type Busy = { label: string; start_date: string; end_date: string };
 type Sick = { id: string; employee_id: string; day: string; part: "full" | "half"; note: string | null };
-
-const WEEKDAY_LETTER = ["", "M", "T", "W", "T", "F", "S", "S"];
 
 export function Leave({ view }: { view: "team" | "year" }) {
   const { me } = useSession();
@@ -37,8 +37,8 @@ export function Leave({ view }: { view: "team" | "year" }) {
       <LeaveTabs />
       {!loaded || !me ? <p className="muted">Loading…</p> : view === "team" ? (
         <TeamMonth
-          month={/^\d{4}-\d{2}$/.test(params.get("month") ?? "") ? params.get("month")! : today.slice(0, 7)}
-          setMonth={(m) => setParams({ month: m }, { replace: true })}
+          initialMonth={/^\d{4}-\d{2}$/.test(params.get("month") ?? "") ? params.get("month")! : null}
+          onMonth={(m) => setParams(m === today.slice(0, 7) ? {} : { month: m }, { replace: true })}
           minCover={settings.min_cover}
           ysMonth={ys.month}
           ysDay={ys.day}
@@ -55,136 +55,177 @@ export function Leave({ view }: { view: "team" | "year" }) {
   );
 }
 
-/* ---------- Team month ---------- */
+/* ---------- Team calendar ---------- */
 
-function TeamMonth({ month, setMonth, minCover, ysMonth, ysDay }: {
-  month: string; setMonth: (m: string) => void; minCover: number; ysMonth: number; ysDay: number;
+type Chunk = { entries: CalendarEntry[]; holidays: PublicHoliday[]; busy: Busy[] };
+type Loaded = Chunk & { from: ISODate; to: ISODate };
+
+async function loadChunk(from: ISODate, to: ISODate): Promise<Chunk> {
+  const [cal, hol, bw] = await Promise.all([
+    fetchCalendar(from, to),
+    supabase.from("public_holidays").select("id, day, name, is_closed").gte("day", from).lte("day", to).order("day"),
+    supabase.from("busy_weeks").select("label, start_date, end_date").lte("start_date", to).gte("end_date", from).order("start_date"),
+  ]);
+  return { entries: cal, holidays: (hol.data as PublicHoliday[]) ?? [], busy: (bw.data as Busy[]) ?? [] };
+}
+
+function mergeBusy(a: Busy[], b: Busy[]): Busy[] {
+  const seen = new Set(a.map((x) => `${x.label}|${x.start_date}`));
+  return [...a, ...b.filter((x) => !seen.has(`${x.label}|${x.start_date}`))].sort((x, y) => x.start_date.localeCompare(y.start_date));
+}
+
+function TeamMonth({ initialMonth, onMonth, minCover, ysMonth, ysDay }: {
+  initialMonth: string | null; onMonth: (m: string) => void; minCover: number; ysMonth: number; ysDay: number;
 }) {
   const { me } = useSession();
   const isManager = !!me?.is_manager;
   const today = todayISO();
-  const { from, to } = monthRange(month);
-  const days = eachDay(from, to);
+  const [start] = useState(() => (initialMonth ? { day: `${initialMonth}-01`, lead: false } : { day: today, lead: true }));
+  const [month, setMonth] = useState(start.day.slice(0, 7));
   const { people } = usePeople();
-  const holidays = usePublicHolidays(from, to);
-  const [entries, setEntries] = useState<CalendarEntry[]>([]);
-  const [busy, setBusy] = useState<Busy[]>([]);
-  const [balances, setBalances] = useState<TeamBalance[]>([]);
-  const [sickInYear, setSickInYear] = useState<Map<string, number>>(new Map());
-  const [sickThisMonth, setSickThisMonth] = useState<Sick[]>([]);
-  const year = leaveYearOf(from, { month: ysMonth, day: ysDay });
-  const { start: yrStart, end: yrEnd } = leaveYearRange(year, { month: ysMonth, day: ysDay });
 
-  const load = useCallback(async () => {
-    const [cal, bw, bal] = await Promise.all([
-      fetchCalendar(from, to),
-      supabase.from("busy_weeks").select("label, start_date, end_date").lte("start_date", to).gte("end_date", from).order("start_date"),
-      fetchTeamBalances(year),
-    ]);
-    setEntries(cal);
-    setBusy((bw.data as Busy[]) ?? []);
-    setBalances(bal);
-    if (isManager) {
-      const { data } = await supabase.from("sick_days").select("id, employee_id, day, part, note").gte("day", yrStart).lte("day", yrEnd).order("day");
-      const rows = (data as Sick[]) ?? [];
-      const m = new Map<string, number>();
-      for (const s of rows) m.set(s.employee_id, (m.get(s.employee_id) ?? 0) + (s.part === "half" ? 0.5 : 1));
-      setSickInYear(m);
-      setSickThisMonth(rows.filter((s) => s.day >= from && s.day <= to));
-    }
-  }, [from, to, year, isManager, yrStart, yrEnd]);
-  useEffect(() => void load(), [load]);
+  // Days are loaded in pieces: about two months back and four ahead to start,
+  // then two months more whenever the view comes near either end.
+  const [data, setData] = useState<Loaded | null>(null);
+  const [loading, setLoading] = useState(0);
+  const dataRef = useRef(data);
+  dataRef.current = data;
+  const inflight = useRef({ left: false, right: false, gen: 0 });
 
-  const closed = useMemo(() => new Map(holidays.days.filter((h) => h.is_closed).map((h) => [h.day, h.name])), [holidays.days]);
-  const open = useMemo(() => new Map(holidays.days.filter((h) => !h.is_closed).map((h) => [h.day, h.name])), [holidays.days]);
+  const reloadAll = useCallback(async () => {
+    const f = inflight.current;
+    const gen = ++f.gen;
+    f.left = f.right = false;
+    const r = dataRef.current ? { from: dataRef.current.from, to: dataRef.current.to } : initialRange(start.day);
+    const c = await loadChunk(r.from, r.to);
+    if (gen === f.gen) setData({ ...r, ...c });
+  }, [start.day]);
+  useEffect(() => void reloadAll(), [reloadAll]);
+
+  const needMore = useCallback((side: "left" | "right") => {
+    const d = dataRef.current, f = inflight.current;
+    if (!d || f[side]) return;
+    f[side] = true;
+    const gen = f.gen;
+    const r = side === "left" ? chunkBefore(d.from) : chunkAfter(d.to);
+    setLoading((n) => n + 1);
+    loadChunk(r.from, r.to).then((c) => {
+      if (gen !== f.gen) return;
+      setData((cur) => {
+        // Only join a piece that sits right next to what is already loaded.
+        if (!cur || (side === "left" ? addDays(r.to, 1) !== cur.from : addDays(cur.to, 1) !== r.from)) return cur;
+        return {
+          from: side === "left" ? r.from : cur.from,
+          to: side === "right" ? r.to : cur.to,
+          entries: [...cur.entries, ...c.entries],
+          holidays: [...cur.holidays, ...c.holidays],
+          busy: mergeBusy(cur.busy, c.busy),
+        };
+      });
+      if (gen === f.gen) f[side] = false;
+    }, () => {
+      // Try again in a few seconds rather than on every scroll.
+      window.setTimeout(() => { if (gen === f.gen) f[side] = false; }, 5000);
+    }).finally(() => setLoading((n) => n - 1));
+  }, []);
+
+  const changeMonth = useCallback((m: string) => { setMonth(m); onMonth(m); }, [onMonth]);
+
+  // Balances and sickness follow the leave year of the month in the heading.
+  const ys = useMemo(() => ({ month: ysMonth, day: ysDay }), [ysMonth, ysDay]);
+  const year = leaveYearOf(`${month}-01`, ys);
+  const { start: yrStart, end: yrEnd } = leaveYearRange(year, ys);
+  const [version, setVersion] = useState(0);
+  const [balances, setBalances] = useState<{ year: number; rows: TeamBalance[] } | null>(null);
+  const [sick, setSick] = useState<{ year: number; rows: Sick[] } | null>(null);
+  useEffect(() => {
+    let gone = false;
+    fetchTeamBalances(year).then((rows) => { if (!gone) setBalances({ year, rows }); });
+    return () => { gone = true; };
+  }, [year, version]);
+  useEffect(() => {
+    if (!isManager) return;
+    let gone = false;
+    supabase.from("sick_days").select("id, employee_id, day, part, note").gte("day", yrStart).lte("day", yrEnd).order("day")
+      .then(({ data: rows }) => { if (!gone) setSick({ year, rows: (rows as Sick[]) ?? [] }); });
+    return () => { gone = true; };
+  }, [isManager, year, yrStart, yrEnd, version]);
+  const balanceRows = balances?.year === year ? balances.rows : [];
+  const sickRows = sick?.year === year ? sick.rows : [];
+  const sickInYear = useMemo(() => {
+    const m = new Map<string, number>();
+    for (const s of sickRows) m.set(s.employee_id, (m.get(s.employee_id) ?? 0) + (s.part === "half" ? 0.5 : 1));
+    return m;
+  }, [sickRows]);
+  const { from: mFrom, to: mTo } = monthRange(month);
+  const sickThisMonth = sickRows.filter((s) => s.day >= mFrom && s.day <= mTo);
+
+  const from = data?.from ?? start.day, to = data?.to ?? start.day;
+  const holidays = data?.holidays;
+  const entries = data?.entries;
+  const closed = useMemo(() => new Map((holidays ?? []).filter((h) => h.is_closed).map((h) => [h.day, h.name])), [holidays]);
+  const open = useMemo(() => new Map((holidays ?? []).filter((h) => !h.is_closed).map((h) => [h.day, h.name])), [holidays]);
   const closedSet = useMemo(() => new Set(closed.keys()), [closed]);
   const names = useMemo(() => shortNames(people), [people]);
-  const balanceOf = useMemo(() => new Map(balances.map((b) => [b.employee_id, b])), [balances]);
-  const shown = people.filter((p) => days.some((d) => employedOn(p, d)));
-  const byCell = useMemo(() => {
-    const m = new Map<string, CalendarEntry[]>();
-    for (const e of entries) {
+  const balanceOf = useMemo(() => new Map(balanceRows.map((b) => [b.employee_id, b])), [balanceRows]);
+  const shown = useMemo(() => people.filter((p) => (!p.start_date || p.start_date <= to) && (!p.end_date || p.end_date >= from)), [people, from, to]);
+  const { byCell, byDay } = useMemo(() => {
+    const byCell = new Map<string, CalendarEntry[]>();
+    const byDay = new Map<string, CalendarEntry[]>();
+    for (const e of entries ?? []) {
       const k = `${e.employee_id}|${e.day}`;
-      m.set(k, [...(m.get(k) ?? []), e]);
+      byCell.set(k, [...(byCell.get(k) ?? []), e]);
+      byDay.set(e.day, [...(byDay.get(e.day) ?? []), e]);
     }
-    return m;
+    return { byCell, byDay };
   }, [entries]);
-  const counts = useMemo(() => new Map(days.map((d) => [d, isWorkingDay(d, closedSet) ? inCount(d, shown, entries) : null])), [days, closedSet, shown, entries]);
+  const counts = useMemo(
+    () => new Map(eachDay(from, to).map((d) => [d, isWorkingDay(d, closedSet) ? inCount(d, shown, byDay.get(d) ?? []) : null])),
+    [from, to, closedSet, shown, byDay],
+  );
+  const busy = (data?.busy ?? []).filter((b) => b.start_date <= mTo && b.end_date >= mFrom);
+  const daysLeft = useCallback((p: Person) => {
+    const b = balanceOf.get(p.id);
+    return b ? `${daysWord(b.days_left)} left` : null;
+  }, [balanceOf]);
 
   function exportCsv() {
     const head = ["Person", "Allowance", "Carried over", "Taken", "Booked", "Waiting", "Unpaid", "Left", "Sick days"];
-    const rows = balances.map((b) => [
+    const rows = balanceRows.map((b) => [
       `${b.first_name} ${b.last_name}`, b.allowance, b.carried_over, b.taken, b.booked, b.waiting, b.unpaid, b.days_left,
       sickInYear.get(b.employee_id) ?? 0,
     ]);
     download(`leave-balances-${year}.csv`, "text/csv;charset=utf-8", [head, ...rows].map((r) => r.map(csvCell).join(",")).join("\r\n") + "\r\n");
   }
 
+  const onSickChange = useCallback(() => { setVersion((v) => v + 1); void reloadAll(); }, [reloadAll]);
+
   return (
     <>
       <section className="card" aria-labelledby="month-title">
-        <div className="card-head">
-          <div className="month-nav">
-            <button type="button" className="icon-btn" onClick={() => setMonth(shiftMonth(month, -1))} aria-label="Previous month">‹</button>
-            <h2 id="month-title" className="display" style={{ fontSize: 22, minWidth: 170, textAlign: "center" }}>{formatMonth(month)}</h2>
-            <button type="button" className="icon-btn" onClick={() => setMonth(shiftMonth(month, 1))} aria-label="Next month">›</button>
-            {month !== today.slice(0, 7) && <button type="button" className="btn link" onClick={() => setMonth(today.slice(0, 7))}>This month</button>}
-          </div>
-          <span className="muted small">Everyone · at least {minCover} in on a working day</span>
-        </div>
-        {busy.length > 0 && (
-          <p className="note">Busy: {busy.map((b) => `${b.label} (${formatShort(b.start_date)} – ${formatShort(b.end_date)})`).join("; ")}</p>
+        {!data ? <p className="muted">Loading the calendar…</p> : (
+          <TeamStrip
+            from={from} to={to} today={today} start={start}
+            people={shown} names={names} byCell={byCell} closed={closed} open={open} counts={counts} minCover={minCover}
+            daysLeft={daysLeft} loading={loading > 0}
+            aside={<span className="muted small">Everyone · at least {minCover} in on a working day</span>}
+            onNeedMore={needMore} onMonthChange={changeMonth}
+          >
+            {busy.length > 0 && (
+              <p className="note">Busy: {busy.map((b) => `${b.label} (${formatShort(b.start_date)} – ${formatShort(b.end_date)})`).join("; ")}</p>
+            )}
+          </TeamStrip>
         )}
-
-        <div className="table-box hide-sm">
-          <table className="cal">
-            <caption className="sr-only">Who is off in {formatMonth(month)}</caption>
-            <thead>
-              <tr>
-                <th scope="col" className="who">Person</th>
-                {days.map((d) => (
-                  <th scope="col" key={d} className={d === today ? "today" : isoWeekday(d) > 5 ? "wkend" : undefined} aria-label={formatShort(d)}>
-                    <span>{WEEKDAY_LETTER[isoWeekday(d)]}</span>{Number(d.slice(8))}
-                  </th>
-                ))}
-              </tr>
-            </thead>
-            <tbody>
-              {shown.map((p) => {
-                const b = balanceOf.get(p.id);
-                return (
-                  <tr key={p.id}>
-                    <th scope="row" className="who">
-                      <strong>{names.get(p.id)}</strong>
-                      {b && <span className="muted">{formatDays(b.days_left)} days left</span>}
-                    </th>
-                    {days.map((d) => <Cell key={d} p={p} d={d} items={byCell.get(`${p.id}|${d}`)} closed={closed.get(d)} open={open.get(d)} />)}
-                  </tr>
-                );
-              })}
-              <tr className="count-row">
-                <th scope="row" className="who"><strong>In that day</strong></th>
-                {days.map((d) => {
-                  const n = counts.get(d);
-                  return <td key={d} className={n != null && n < minCover ? "under" : undefined}>{n == null ? "" : formatDays(n)}</td>;
-                })}
-              </tr>
-            </tbody>
-          </table>
-        </div>
-
-        <DayList days={days} people={shown} names={names} byCell={byCell} closed={closed} counts={counts} minCover={minCover} today={today} />
-
         <Legend isManager={isManager} />
       </section>
 
-      {isManager && <RecordSickness people={people} names={names} sick={sickThisMonth} onChange={load} />}
+      {isManager && <RecordSickness people={people} names={names} sick={sickThisMonth} onChange={onSickChange} />}
 
       {isManager && (
         <section className="card" aria-labelledby="balances-title">
           <div className="card-head">
             <h2 id="balances-title">Balances for {year} <span className="muted" style={{ fontWeight: 400 }}>· counted from the calendar</span></h2>
-            <button type="button" className="btn" onClick={exportCsv} disabled={balances.length === 0}>Export to CSV</button>
+            <button type="button" className="btn" onClick={exportCsv} disabled={balanceRows.length === 0}>Export to CSV</button>
           </div>
           <div className="table-box">
             <table className="t">
@@ -200,7 +241,7 @@ function TeamMonth({ month, setMonth, minCover, ysMonth, ysDay }: {
                 </tr>
               </thead>
               <tbody>
-                {balances.map((b) => (
+                {balanceRows.map((b) => (
                   <tr key={b.employee_id}>
                     <th scope="row">
                       {b.first_name} {b.last_name}
@@ -223,74 +264,6 @@ function TeamMonth({ month, setMonth, minCover, ysMonth, ysDay }: {
         </section>
       )}
     </>
-  );
-}
-
-function describeCell(items: CalendarEntry[]): { cls: string; text: string; style?: React.CSSProperties } {
-  const sick = items.find((e) => e.kind === "sick");
-  const leave = items.filter((e) => e.kind !== "sick");
-  if (sick) {
-    const half = sick.part === "half";
-    return { cls: half ? "c-sick half" : "c-sick", text: half ? "Sick, half day" : "Sick" };
-  }
-  const total = Math.min(1, leave.reduce((s, e) => s + entryAmount(e), 0));
-  const waiting = leave.some((e) => e.status === "waiting");
-  const unpaid = leave.every((e) => e.kind === "unpaid");
-  const part = total < 1 ? leave[0].part : "full";
-  const kind = unpaid ? "Unpaid" : "Holiday";
-  const text = `${kind}${part !== "full" ? `, ${partLabel(part)}` : ""}${waiting ? ", waiting for approval" : ""}`;
-  const cls = [waiting ? "c-wait" : unpaid ? "c-unpaid" : "c-hol", part === "morning" ? "am" : part === "afternoon" ? "pm" : ""].join(" ");
-  return { cls, text };
-}
-
-function Cell({ p, d, items, closed, open }: { p: Person; d: ISODate; items?: CalendarEntry[]; closed?: string; open?: string }) {
-  if (!employedOn(p, d)) return <td className="out" />;
-  if (isoWeekday(d) > 5) return <td className="wkend" />;
-  if (closed) return <td className="closed" title={`Warehouse closed: ${closed}`}><span className="sr-only">Closed</span></td>;
-  if (items && items.length) {
-    const c = describeCell(items);
-    return <td title={c.text}><span className={`blob ${c.cls}`}><span className="sr-only">{c.text}</span></span></td>;
-  }
-  if (open) return <td title={`${open}: open as normal`}><span className="bh">BH</span></td>;
-  return <td />;
-}
-
-function DayList({ days, people, names, byCell, closed, counts, minCover, today }: {
-  days: ISODate[]; people: Person[]; names: Map<string, string>; byCell: Map<string, CalendarEntry[]>;
-  closed: Map<string, string>; counts: Map<string, number | null>; minCover: number; today: ISODate;
-}) {
-  const rows = days.filter((d) => isoWeekday(d) <= 5).map((d) => {
-    const off = people.flatMap((p) => {
-      const items = byCell.get(`${p.id}|${d}`);
-      return items?.length ? [{ p, c: describeCell(items) }] : [];
-    });
-    return { d, off, closedName: closed.get(d), n: counts.get(d) };
-  }).filter((r) => r.closedName || r.off.length > 0 || (r.n != null && r.n < minCover));
-
-  return (
-    <div className="show-sm">
-      {rows.length === 0 ? <p className="muted">Everyone is in this month.</p> : (
-        <ul className="day-list">
-          {rows.map((r) => (
-            <li key={r.d} className={r.d === today ? "is-today" : undefined}>
-              <div className="day-list-head">
-                <strong>{formatShort(r.d)}</strong>
-                {r.closedName ? <span className="muted">Closed · {r.closedName}</span> : (
-                  <span className={r.n != null && r.n < minCover ? "under-text" : "muted"}>{formatDays(r.n ?? 0)} in</span>
-                )}
-              </div>
-              {r.off.map(({ p, c }) => (
-                <div key={p.id} className="day-list-row">
-                  <span className={`blob ${c.cls}`} aria-hidden="true" />
-                  <span>{names.get(p.id)}</span>
-                  <span className="muted">{c.text}</span>
-                </div>
-              ))}
-            </li>
-          ))}
-        </ul>
-      )}
-    </div>
   );
 }
 
