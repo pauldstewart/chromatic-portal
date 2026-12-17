@@ -59,7 +59,7 @@ select pg_temp.check((select days_left from public.leave_balance('10000000-0000-
 select pg_temp.check((select waiting from public.leave_balance('10000000-0000-0000-0000-00000000000c', 2030)) = 5, 'waiting = 5');
 select pg_temp.check((select count(*) from public.leave_requests) = 1, 'Chris sees only his own requests');
 select pg_temp.fails($$select * from public.leave_balance('10000000-0000-0000-0000-00000000000d', 2030)$$, 'own balance', 'Chris cannot see Ryan''s balance detail');
-select pg_temp.check((select count(*) from public.team_balances(2030)) = 4, 'team balances list everyone');
+select pg_temp.check((select count(*) from public.team_balances(2030)) = 1, 'staff see only their own row in team balances');
 select pg_temp.check((select count(*) from public.team_calendar('2030-01-01', '2030-02-28') where kind = 'sick') = 0, 'staff calendar has no sickness');
 select pg_temp.check((select count(*) from public.sick_days) = 0, 'staff cannot read sick days');
 select pg_temp.check((select count(*) from public.employee_private) = 0, 'staff cannot read addresses');
@@ -165,6 +165,7 @@ select pg_temp.check((select count(*) from public.documents) = 0, 'Ryan cannot s
 reset role;
 set role authenticated; set request.jwt.claim.sub = '00000000-0000-0000-0000-00000000000b';
 select pg_temp.check((select count(*) from public.documents) = 1, 'managers see staff documents');
+select pg_temp.check((select count(*) from public.team_balances(2030)) = 4, 'managers see everyone in team balances');
 reset role;
 
 -- ---- Archived people see nothing at once ----

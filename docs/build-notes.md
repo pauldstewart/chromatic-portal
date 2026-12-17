@@ -21,6 +21,11 @@ source of the requirements; this records how they were met.
   Spring and Summer bank holidays and 12 July, which default Open, matching the 2027 defaults).
 - Screens: Sign in, Set your password, header with phone menu, Home (holiday left, your requests,
   waiting for you, next closure), Employees, Settings.
+- Step 4 leave screens: Leave (Team month calendar with "In that day" counts, Year view, balances
+  with Export to CSV for managers), My leave, Request leave (live day count, left after, cover
+  check), Public holidays (taken/next, open bank holidays, a calendar file for phones), Leave requests
+  for managers (approve, decline with a reason, cover, week at a glance, approved leave with Cancel,
+  decided recently), and sickness recording for managers on the Leave page.
 
 ## Choices made where the brief left room
 
@@ -31,16 +36,27 @@ source of the requirements; this records how they were met.
   calendar, with a smaller allowance; which days they work isn't recorded.
 - A request can't cross from one leave year into the next: staff send two requests.
 - Leave requested more than 31 days in the past needs a manager.
-- A request that takes someone's holiday below zero isn't blocked; the screen will show the
-  negative "left after this" in red.
+- A request that takes someone's holiday below zero isn't blocked; Request leave shows the
+  negative "left after this" with a warning, and the manager decides.
+- Team balances: managers and admins see everyone's; staff see only their own row (database rule,
+  migration `team_balances_own_row`). Staff still see who is off on the team calendar, without
+  sickness, notes or reasons.
+- On a phone the team calendar is a list of the days when someone is off, closed or short.
+- "Add to my phone's calendar" downloads a calendar file of the closure days for the year shown.
+  A live calendar feed would need a public link per person; not built.
+- The leave pages say "Public holidays" (as the phone menu does); the brief's naming question is still open.
+- Sickness: recorded by managers for working days only (weekends and closure days skipped), full
+  day or half day for a single day, with an optional note seen by managers only.
 - Employees: Admin is a separate tick box under Portal access. Payroll-only access shows only for
   someone who already has it.
 - The phone menu also lists Approvals, Employees and Settings for the people who can use them.
 
 ## Not done yet
 
-- Step 4 screens: team calendar, My holidays, Request leave, Leave requests, Public holidays, sickness
-  recording, and the leave emails. The database side is in place.
+- Leave emails (request sent, approved, declined with the reason). They need Chromatic's own email
+  sender and the answer on who approves. Until then decline reasons show on the person's My leave page.
+- A way for managers to add leave for someone else (for example leave more than 31 days back).
+  Request leave tells staff to ask a manager, but there is no screen for it yet.
 - Steps 5 to 8: 2026 import, payslips, documents, final 390 px / 1280 px pass.
 - Chromatic's own email sender (custom SMTP). Until then Supabase's built-in sender is used, which is
   limited to a few emails an hour.

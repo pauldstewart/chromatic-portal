@@ -7,6 +7,11 @@ import { Home } from "./pages/Home";
 import { Employees } from "./pages/Employees";
 import { Settings } from "./pages/Settings";
 import { NotReady } from "./pages/NotReady";
+import { Leave } from "./pages/Leave";
+import { MyLeave } from "./pages/MyLeave";
+import { RequestLeave } from "./pages/RequestLeave";
+import { PublicHolidays } from "./pages/PublicHolidays";
+import { Approvals } from "./pages/Approvals";
 
 function SignedIn() {
   const { loading, session, me, blocked } = useSession();
@@ -35,10 +40,14 @@ export function App() {
       <Route path="/set-password" element={<SetPassword />} />
       <Route element={<SignedIn />}>
         <Route index element={<Home />} />
-        <Route path="/leave/*" element={<NotReady title="Leave" />} />
+        <Route path="/leave" element={<Leave view="team" />} />
+        <Route path="/leave/year" element={<Leave view="year" />} />
+        <Route path="/leave/mine" element={<MyLeave />} />
+        <Route path="/leave/request" element={<RequestLeave />} />
+        <Route path="/leave/public-holidays" element={<PublicHolidays />} />
         <Route path="/payslips" element={<NotReady title="Payslips" />} />
         <Route path="/documents" element={<NotReady title="Documents" />} />
-        <Route path="/approvals" element={<Only when={(m) => m.is_manager}><NotReady title="Leave requests" /></Only>} />
+        <Route path="/approvals" element={<Only when={(m) => m.is_manager}><Approvals /></Only>} />
         <Route path="/employees" element={<Only when={(m) => m.is_admin}><Employees /></Only>} />
         <Route path="/settings" element={<Only when={(m) => m.is_admin}><Settings /></Only>} />
         <Route path="*" element={<Navigate to="/" replace />} />

@@ -3,14 +3,19 @@ import { Link, NavLink, useLocation } from "react-router-dom";
 import { initials, useSession } from "../lib/session";
 import { supabase } from "../lib/supabase";
 
-function useWaitingCount(enabled: boolean) {
+/** Waiting requests a manager can decide (their own go to another manager). */
+function useWaitingCount(managerId: string | null) {
   const [n, setN] = useState(0);
   const { pathname } = useLocation();
   useEffect(() => {
-    if (!enabled) return;
-    supabase.from("leave_requests").select("id", { count: "exact", head: true }).eq("status", "waiting")
+    if (!managerId) return;
+    const load = () => supabase.from("leave_requests").select("id", { count: "exact", head: true })
+      .eq("status", "waiting").neq("employee_id", managerId)
       .then(({ count }) => setN(count ?? 0));
-  }, [enabled, pathname]);
+    load();
+    window.addEventListener("portal:leave-changed", load);
+    return () => window.removeEventListener("portal:leave-changed", load);
+  }, [managerId, pathname]);
   return n;
 }
 
@@ -20,7 +25,7 @@ export function Header() {
   const [accountOpen, setAccountOpen] = useState(false);
   const { pathname } = useLocation();
   const accountRef = useRef<HTMLDivElement>(null);
-  const waiting = useWaitingCount(!!me?.is_manager);
+  const waiting = useWaitingCount(me?.is_manager ? me.id : null);
 
   useEffect(() => {
     setMenuOpen(false);
