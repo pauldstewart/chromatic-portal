@@ -12,6 +12,8 @@ import { MyLeave } from "./pages/MyLeave";
 import { RequestLeave } from "./pages/RequestLeave";
 import { PublicHolidays } from "./pages/PublicHolidays";
 import { Approvals } from "./pages/Approvals";
+import { Payslips } from "./pages/Payslips";
+import { PayslipUpload } from "./pages/PayslipUpload";
 
 function SignedIn() {
   const { loading, session, me, blocked } = useSession();
@@ -45,7 +47,8 @@ export function App() {
         <Route path="/leave/mine" element={<MyLeave />} />
         <Route path="/leave/request" element={<RequestLeave />} />
         <Route path="/leave/public-holidays" element={<PublicHolidays />} />
-        <Route path="/payslips" element={<NotReady title="Payslips" />} />
+        <Route path="/payslips" element={<Payslips />} />
+        <Route path="/payslips/upload" element={<Only when={(m) => m.is_payroll}><PayslipUpload /></Only>} />
         <Route path="/documents" element={<NotReady title="Documents" />} />
         <Route path="/approvals" element={<Only when={(m) => m.is_manager}><Approvals /></Only>} />
         <Route path="/employees" element={<Only when={(m) => m.is_admin}><Employees /></Only>} />

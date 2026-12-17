@@ -80,7 +80,7 @@ export function SignIn() {
           <button type="submit" className="btn primary big" disabled={busy}>{busy ? "Signing in…" : "Sign in"}</button>
         </form>
       </main>
-      <p className="auth-foot">No account yet? A manager sets it up, then you get an email to choose your password.</p>
+      <p className="auth-foot">No account yet? An admin sets it up, then shows you a code to scan to choose your password.</p>
     </div>
   );
 }

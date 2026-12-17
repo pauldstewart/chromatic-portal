@@ -5,6 +5,7 @@ import { useSession } from "../lib/session";
 import { usePublicHolidays, useSettings, yearStartOf } from "../lib/settings";
 import { addDays, formatDayMonth, formatLong, formatRange, formatWeekdayDayMonth, leaveYearOf, todayISO } from "../lib/dates";
 import { daysWord, formatDays } from "../lib/leave";
+import { showMonthName } from "../lib/payslips";
 
 type Balance = {
   allowance: number; carried_over: number; carry_over_use_by: string; carried_lapsed: number;
@@ -37,6 +38,8 @@ export function Home() {
   // Decisions aren't emailed, so a recent decline shows here with its reason.
   const [declined, setDeclined] = useState<Request[]>([]);
   const [waitingForMe, setWaitingForMe] = useState(0);
+  // Only which month, and whether it's been opened: never any figures.
+  const [payslip, setPayslip] = useState<{ pay_month: string; first_opened_at: string | null } | null>(null);
   const holidays = usePublicHolidays(today, addDays(today, 400));
 
   useEffect(() => {
@@ -52,6 +55,10 @@ export function Home() {
       .eq("employee_id", me.id).eq("status", "declined").gte("decided_at", new Date(Date.now() - 14 * 86400000).toISOString())
       .order("decided_at", { ascending: false }).limit(3)
       .then(({ data }) => setDeclined((data as Request[]) ?? []));
+    supabase.from("payslips").select("pay_month, first_opened_at")
+      .eq("employee_id", me.id).not("sent_at", "is", null).is("pulled_back_at", null)
+      .order("pay_month", { ascending: false }).limit(1)
+      .then(({ data }) => setPayslip(data?.[0] ?? null));
     if (me.is_manager) {
       supabase.from("leave_requests").select("id", { count: "exact", head: true }).eq("status", "waiting").neq("employee_id", me.id)
         .then(({ count }) => setWaitingForMe(count ?? 0));
@@ -147,9 +154,21 @@ export function Home() {
         )}
       </div>
 
-      {me.is_manager && next && (
+      {((me.is_manager && next) || payslip) && (
         <div className="row">
-          <section className="card narrow"><NextClosure next={next} after={after} /></section>
+          {me.is_manager && next && <section className="card narrow"><NextClosure next={next} after={after} /></section>}
+          {payslip && (
+            <section className="card narrow" aria-labelledby="payslip-title">
+              <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
+                <h2 id="payslip-title">Payslips</h2>
+                {!payslip.first_opened_at && <span className="badge-new">New</span>}
+              </div>
+              <p className="muted">
+                {payslip.first_opened_at ? `Your latest is ${showMonthName(payslip.pay_month)}.` : `Your ${showMonthName(payslip.pay_month)} payslip is ready.`}
+              </p>
+              <Link to="/payslips" className="btn" style={{ marginTop: "auto" }}>{payslip.first_opened_at ? "See payslips" : "Open payslips"}</Link>
+            </section>
+          )}
         </div>
       )}
     </main>

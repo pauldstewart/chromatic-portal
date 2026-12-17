@@ -40,6 +40,25 @@ source of the requirements; this records how they were met.
   person sees decisions on My leave, and a decline from the last 14 days with its reason on Home.
   (An email queue was added in `leave_emails` and removed again in `remove_leave_emails`.)
 
+- Step 6 payslips and P60s (migration `payslip_files`, server function `payslip-file`):
+  - Payslips page for everyone: their own payslips by tax year (View, Download PDF, a New mark
+    until first opened), Year-end forms (P60), and a Private to you note. Home shows "Your
+    December payslip is ready" until it's opened. No figures anywhere.
+  - Upload payslips (payroll only, `/payslips/upload`): pick Payslips or P60s and the month or tax
+    year, drop the PDFs, check each with Preview, then Send. Each file is matched by an employee
+    number in its file name (leading zeros ignored, so `EMP007` matches 7), or failing that by both
+    first and last name. A file with no match, an unknown number, a second file for the same
+    person, or someone who already has one for that month is kept back until payroll picks the
+    person or removes it. Sent ones are listed by month with opened N of M, View and Pull back.
+  - Files only open through `payslip-file`: it checks the person asking (the person it was sent to,
+    or payroll), writes the view or download to the audit log first (no log, no link), and returns
+    a link that runs out after 60 seconds. Downloads are named `Payslip 2026-12.pdf` or
+    `P60 2025-2026.pdf`. No one, payroll included, reads payslip files from storage directly; payroll
+    can only see or remove a file not yet attached to a payslip (left by a failed upload).
+  - A sent payslip is never deleted or moved to someone else: it's pulled back (recorded with who and
+    when), and the right one can then be sent. One live payslip per person per month, one P60 per
+    tax year. Sending and pulling back are in the audit log; the uploader is the signed-in person.
+
 ## Choices made where the brief left room
 
 - Set-up links last 24 hours, not 7 days: Supabase Auth's links can't last longer than 24 hours.
@@ -68,9 +87,11 @@ source of the requirements; this records how they were met.
 
 - A way for managers to add leave for someone else (for example leave more than 31 days back).
   Request leave tells staff to ask a manager, but there is no screen for it yet.
-- Steps 6 to 8: payslips, documents, final 390 px / 1280 px pass. The brief's other
-  emails (payslip ready, document to read, reminders, certificates running out) become notices in
-  the portal, on Home.
+- Steps 7 and 8: documents, final 390 px / 1280 px pass. The brief's other emails (document to
+  read, reminders, certificates running out) become notices in the portal, on Home.
+- The brief's payroll question: which payroll software, and whether its PDFs carry the employee
+  number in the file name. Matching handles numbers or names; fill in each person's employee
+  number on Employees to match by number.
 - The portal.chromaticmaterials.com address. The site is live at https://chromatic-portal.pages.dev
   (Cloudflare Pages project `chromatic-portal`, builds `main` only, no preview builds). Set-up links
   use the address the admin's browser is on. Once the custom address works, set Supabase Auth's site URL

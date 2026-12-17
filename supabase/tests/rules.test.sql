@@ -142,7 +142,7 @@ insert into storage.objects (bucket_id, name) values
   ('payslips', '10000000-0000-0000-0000-00000000000d/2030-01.pdf');
 set role authenticated; set request.jwt.claim.sub = '00000000-0000-0000-0000-00000000000c';
 select pg_temp.check((select count(*) from public.payslips) = 1, 'Chris sees only his own sent payslip');
-select pg_temp.check((select count(*) from storage.objects where bucket_id = 'payslips') = 1, 'Chris opens only his own payslip file');
+select pg_temp.check((select count(*) from storage.objects where bucket_id = 'payslips') = 0, 'payslip files only open through the logged server function');
 reset role;
 set role authenticated; set request.jwt.claim.sub = '00000000-0000-0000-0000-00000000000b';
 select pg_temp.check((select count(*) from public.payslips) = 0, 'managers never see payslips');
@@ -150,6 +150,32 @@ select pg_temp.check((select count(*) from storage.objects where bucket_id = 'pa
 reset role;
 set role authenticated; set request.jwt.claim.sub = '00000000-0000-0000-0000-00000000000a';
 select pg_temp.check((select count(*) from public.payslips) = 3, 'payroll sees all payslips');
+select pg_temp.check((select count(*) from storage.objects where bucket_id = 'payslips') = 0, 'payroll opens files only through the server function too');
+insert into storage.objects (bucket_id, name) values ('payslips', '10000000-0000-0000-0000-00000000000b/unsent.pdf');
+select pg_temp.check((select count(*) from storage.objects where bucket_id = 'payslips') = 1, 'payroll sees only a file not yet sent');
+delete from storage.objects where bucket_id = 'payslips' and name = '10000000-0000-0000-0000-00000000000b/unsent.pdf';
+reset role;
+select pg_temp.check(not exists (select 1 from storage.objects where name = '10000000-0000-0000-0000-00000000000b/unsent.pdf'), 'payroll can tidy away a file not yet sent');
+set role authenticated; set request.jwt.claim.sub = '00000000-0000-0000-0000-00000000000a';
+delete from storage.objects where bucket_id = 'payslips';
+reset role;
+select pg_temp.check((select count(*) from storage.objects where bucket_id = 'payslips') = 2, 'a sent payslip file cannot be deleted from storage');
+set role authenticated; set request.jwt.claim.sub = '00000000-0000-0000-0000-00000000000a';
+insert into public.payslips (employee_id, pay_month, file_path, sent_at, uploaded_by)
+  values ('10000000-0000-0000-0000-00000000000b', '2030-03-01', 'mick-2030-03.pdf', now(), '10000000-0000-0000-0000-00000000000c');
+select pg_temp.check((select uploaded_by from public.payslips where file_path = 'mick-2030-03.pdf') = '10000000-0000-0000-0000-00000000000a', 'uploader is the signed-in person');
+select pg_temp.fails($$insert into public.payslips (employee_id, pay_month, file_path, sent_at) values ('10000000-0000-0000-0000-00000000000b', '2030-03-01', 'mick-2030-03b.pdf', now())$$,
+  'duplicate', 'one live payslip per person per month');
+update public.payslips set pulled_back_at = now() where file_path = 'mick-2030-03.pdf';
+select pg_temp.check((select pulled_back_by from public.payslips where file_path = 'mick-2030-03.pdf') = '10000000-0000-0000-0000-00000000000a', 'pull back records who');
+insert into public.payslips (employee_id, pay_month, file_path, sent_at) values ('10000000-0000-0000-0000-00000000000b', '2030-03-01', 'mick-2030-03c.pdf', now());
+select pg_temp.fails($$update public.payslips set pulled_back_at = null where file_path = 'mick-2030-03.pdf'$$, 'stays pulled back', 'a pulled-back payslip stays pulled back');
+select pg_temp.fails($$update public.payslips set employee_id = '10000000-0000-0000-0000-00000000000c' where file_path = 'mick-2030-03c.pdf'$$, 'Pull it back', 'a sent payslip cannot be moved to someone else');
+select pg_temp.fails($$delete from public.payslips where file_path = 'mick-2030-03c.pdf'$$, 'permission denied', 'sent payslips are never deleted');
+select pg_temp.check(exists (select 1 from public.audit_log where table_name = 'payslips' and action = 'insert'), 'sending is in the audit log');
+reset role;
+set role authenticated; set request.jwt.claim.sub = '00000000-0000-0000-0000-00000000000b';
+select pg_temp.check((select string_agg(file_path, ',') from public.payslips) = 'mick-2030-03c.pdf', 'a manager sees only their own live payslip, not the pulled-back one or anyone else''s');
 reset role;
 
 -- ---- Documents: a fit note is for its owner and managers only ----
