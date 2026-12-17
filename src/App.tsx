@@ -16,11 +16,15 @@ import { PayslipUpload } from "./pages/PayslipUpload";
 import { Documents } from "./pages/Documents";
 
 function SignedIn() {
-  const { loading, session, me, blocked } = useSession();
+  const { loading, session, me, blocked, failed } = useSession();
   const location = useLocation();
   if (loading) return <p className="loading">Loading…</p>;
   if (!session || blocked) return <Navigate to="/sign-in" replace state={{ from: location.pathname, blocked }} />;
-  if (!me) return <p className="loading">Loading…</p>;
+  if (!me) {
+    return failed
+      ? <p className="loading" role="alert">Your details didn't load. Check your connection, then reload the page.</p>
+      : <p className="loading">Loading…</p>;
+  }
   return (
     <>
       <Header />
