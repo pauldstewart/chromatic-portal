@@ -12,7 +12,7 @@ type Balance = {
 };
 type Request = {
   id: string; leave_type: "holiday" | "unpaid"; start_date: string; end_date: string;
-  start_part: string; end_part: string; days: number; status: string;
+  start_part: string; end_part: string; days: number; status: string; decline_reason?: string | null;
 };
 
 const STATUS: Record<string, string> = { waiting: "Waiting for approval", approved: "Approved", declined: "Declined", cancelled: "Cancelled" };
@@ -34,6 +34,8 @@ export function Home() {
   const year = leaveYearOf(today, yearStartOf(settings));
   const [balance, setBalance] = useState<Balance | null>(null);
   const [requests, setRequests] = useState<Request[]>([]);
+  // Decisions aren't emailed, so a recent decline shows here with its reason.
+  const [declined, setDeclined] = useState<Request[]>([]);
   const [waitingForMe, setWaitingForMe] = useState(0);
   const holidays = usePublicHolidays(today, addDays(today, 400));
 
@@ -46,6 +48,10 @@ export function Home() {
     supabase.from("leave_requests").select("id, leave_type, start_date, end_date, start_part, end_part, days, status")
       .eq("employee_id", me.id).gte("end_date", today).in("status", ["waiting", "approved"]).order("start_date").limit(5)
       .then(({ data }) => setRequests((data as Request[]) ?? []));
+    supabase.from("leave_requests").select("id, leave_type, start_date, end_date, start_part, end_part, days, status, decline_reason")
+      .eq("employee_id", me.id).eq("status", "declined").gte("decided_at", new Date(Date.now() - 14 * 86400000).toISOString())
+      .order("decided_at", { ascending: false }).limit(3)
+      .then(({ data }) => setDeclined((data as Request[]) ?? []));
     if (me.is_manager) {
       supabase.from("leave_requests").select("id", { count: "exact", head: true }).eq("status", "waiting").neq("employee_id", me.id)
         .then(({ count }) => setWaitingForMe(count ?? 0));
@@ -106,6 +112,11 @@ export function Home() {
               )}
             </>
           )}
+          {declined.map((r) => (
+            <p key={r.id} className="note bad">
+              Your request for {formatRange(r.start_date, r.end_date)} was declined{r.decline_reason ? `: ${r.decline_reason}` : "."}
+            </p>
+          ))}
           {requests.length > 0 && (
             <div className="list" style={{ borderTop: "1px solid var(--line-2)", paddingTop: 14 }}>
               {requests.map((r) => (

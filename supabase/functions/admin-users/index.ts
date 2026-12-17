@@ -1,5 +1,5 @@
 // Admin account actions that must keep Supabase Auth in step with the
-// employees table: set-up and reset links, archiving, bringing back, and
+// employees table: set-up and reset links (shown, never emailed), archiving, bringing back, and
 // changing a signed-in person's email.
 import { audit, corsHeaders, getCaller, json, serviceClient } from "../_shared/common.ts";
 
@@ -29,39 +29,34 @@ Deno.serve(async (req) => {
 
   try {
     switch (action) {
-      case "send_link": {
-        if (emp.archived_at) return json(req, { error: "Bring them back before sending a link." }, 400);
-        if (!emp.email) return json(req, { error: "Add their email address first." }, 400);
-        const meta = { first_name: emp.first_name };
+      // A one-time link to choose a password, shown to the admin (as a QR
+      // code) to hand over in person. No email is sent. Each works once, for
+      // 24 hours.
+      case "make_link": {
+        if (emp.archived_at) return json(req, { error: "Bring them back before making a link." }, 400);
+        if (!emp.email) return json(req, { error: "Add their email address first. It's what they sign in with." }, 400);
 
-        if (emp.auth_user_id && emp.password_set_at) {
-          await admin.auth.admin.updateUserById(emp.auth_user_id, { user_metadata: meta });
-          const { error } = await admin.auth.resetPasswordForEmail(emp.email);
-          if (error) throw error;
-          await audit(admin, caller, "reset_link_sent", "employees", emp.id);
-          return json(req, { sent: "reset" });
-        }
-
-        const { data, error } = await admin.auth.admin.inviteUserByEmail(emp.email, { data: meta });
-        if (error) {
-          // Already confirmed but never finished: send a reset link instead.
-          if (emp.auth_user_id && /already been registered/i.test(error.message)) {
-            const r = await admin.auth.resetPasswordForEmail(emp.email);
-            if (r.error) throw r.error;
-            await audit(admin, caller, "reset_link_sent", "employees", emp.id);
-            return json(req, { sent: "reset" });
-          }
-          if (/already been registered/i.test(error.message)) {
-            return json(req, { error: "That email is already used by another account. Check the address." }, 409);
-          }
-          throw error;
-        }
+        // Always a "recovery" link: Supabase keeps one per person, so making a
+        // new link cancels the last. The sign-in account is created first,
+        // already confirmed, with no password.
         if (!emp.auth_user_id) {
+          const { data, error } = await admin.auth.admin.createUser({
+            email: emp.email, email_confirm: true, user_metadata: { first_name: emp.first_name },
+          });
+          if (error) {
+            if (/already been registered|already exists/i.test(error.message)) {
+              return json(req, { error: "That email is already used by another account. Check the address." }, 409);
+            }
+            throw error;
+          }
           const { error: linkErr } = await admin.from("employees").update({ auth_user_id: data.user.id }).eq("id", emp.id);
           if (linkErr) throw linkErr;
         }
-        await audit(admin, caller, "setup_link_sent", "employees", emp.id);
-        return json(req, { sent: "setup" });
+
+        const { data, error } = await admin.auth.admin.generateLink({ type: "recovery", email: emp.email });
+        if (error) throw error;
+        await audit(admin, caller, emp.password_set_at ? "reset_link_made" : "setup_link_made", "employees", emp.id);
+        return json(req, { token_hash: data.properties.hashed_token });
       }
 
       case "archive": {

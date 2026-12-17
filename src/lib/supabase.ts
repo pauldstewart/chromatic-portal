@@ -62,8 +62,3 @@ export function plainError(error: { message?: string; code?: string } | null | u
   if (/^[A-Z][^\n]{3,140}[.?]$/.test(m) && !/[_()]/.test(m)) return m;
   return "That didn't work. Try again in a minute.";
 }
-
-/** Starts sending any queued emails. Nothing waits for it; what doesn't go now goes next time. */
-export function sendQueuedEmails() {
-  callFunction("send-emails", {}).catch(() => undefined);
-}

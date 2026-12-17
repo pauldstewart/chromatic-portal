@@ -8,15 +8,20 @@ source of the requirements; this records how they were met.
 - Supabase project `chromatic-portal` in London (eu-west-2), Chromatic organisation (Pro plan, daily backups).
 - Sign-in settings: sign-up switched off (people are added by an admin), passwords at least 10 characters,
   leaked-password check on, site address `https://portal.chromaticmaterials.com`.
-- Set-up and reset emails link to `/set-password?token_hash=…`; the page checks the link once, then asks
-  for the password. Opening the email link alone (for example an email scanner) doesn't use it up.
+- No email (Paul, 17 Dec 2026: "we don't need to send emails out"). The portal sends nothing.
+  Set-up and reset links are made by an admin on Edit employee (Make set-up link / Make reset link)
+  and shown as a QR code to scan, with Copy link. Each link opens `/set-password?token_hash=…`,
+  works once, for 24 hours, and making a new one cancels the last (every link is a Supabase
+  "recovery" link; the sign-in account is created already confirmed, with no password). Making a
+  link is recorded in the audit log. "Forgot password?" tells people to ask an admin for a new link.
+  The email address is still what people sign in with.
 - Tables, row-level security and storage buckets as in the brief's Data section. Checked by
   `supabase/tests/rules.test.sql` (staff can't see others' leave detail, payslips, addresses or sickness;
   managers never see payslips; archived people see nothing; signed-out visitors get nothing).
 - Leave counting in the database: working days Monday to Friday, closure days skipped, half days,
   taken/booked/waiting/unpaid, carry-over that lapses after its use-by date, cover check, busy weeks,
   warn or stop.
-- Server functions: `admin-users` (set-up/reset link, archive with sign-out, bring back, change email),
+- Server functions: `admin-users` (make a set-up/reset link, archive with sign-out, bring back, change email),
   `bank-holidays` (loads the Northern Ireland list from GOV.UK; new days default Closed, except the
   Spring and Summer bank holidays and 12 July, which default Open, matching the 2027 defaults).
 - Screens: Sign in, Set your password, header with phone menu, Home (holiday left, your requests,
@@ -27,17 +32,16 @@ source of the requirements; this records how they were met.
   for managers (approve, decline with a reason, cover, week at a glance, approved leave with Cancel,
   decided recently), and sickness recording for managers on the Leave page.
 
-- Leave emails (Paul, 17 Dec 2026: Paul and Mick both approve leave; each one's own requests go to
-  the other). A new request emails every active manager except the person asking (who, dates, days,
-  cover); a decision emails the person (dates, decision, the reason if declined). Each email is
-  queued in the database in the same step as the request or decision (migration `leave_emails`),
-  and the `send-emails` server function sends the queue after each request or decision, retrying
-  failures up to 5 times. No email carries notes, balances or pay.
+- Approvers (Paul, 17 Dec 2026): Paul and Mick both approve leave; each one's own requests go to the
+  other (any manager decides, never their own request).
+- Instead of leave emails: managers see waiting requests in the Approvals count and on Home; the
+  person sees decisions on My leave, and a decline from the last 14 days with its reason on Home.
+  (An email queue was added in `leave_emails` and removed again in `remove_leave_emails`.)
 
 ## Choices made where the brief left room
 
 - Set-up links last 24 hours, not 7 days: Supabase Auth's links can't last longer than 24 hours.
-  Waiting on Paul's decision (see open questions).
+  With links handed over in person this matters less.
 - "Keep me signed in" off: the session lasts until the tab is closed (browser session storage).
 - Working days are Monday to Friday for everyone. Someone working fewer days has the same
   calendar, with a smaller allowance; which days they work isn't recorded.
@@ -60,17 +64,13 @@ source of the requirements; this records how they were met.
 
 ## Not done yet
 
-- Turning the leave emails on: Chromatic's mail server details go in as the `send-emails` function's
-  secrets (SMTP_HOST, SMTP_USER, SMTP_PASS, EMAIL_FROM, and SMTP_PORT if not 465). Supabase blocks
-  ports 25 and 587, so the mail server must accept port 465. Until then emails wait in the queue;
-  clear the queue of test emails before switching it on.
 - A way for managers to add leave for someone else (for example leave more than 31 days back).
   Request leave tells staff to ask a manager, but there is no screen for it yet.
-- Steps 5 to 8: 2026 import, payslips, documents, final 390 px / 1280 px pass.
-- Chromatic's own email sender (custom SMTP). Until then Supabase's built-in sender is used, which is
-  limited to a few emails an hour.
+- Steps 5 to 8: 2026 import, payslips, documents, final 390 px / 1280 px pass. The brief's other
+  emails (payslip ready, document to read, reminders, certificates running out) become notices in
+  the portal, on Home.
 - The portal.chromaticmaterials.com address. The site is live at https://chromatic-portal.pages.dev
-  (Cloudflare Pages project `chromatic-portal`, builds `main` only, no preview builds). Sign-in emails
-  link to the pages.dev address for now: once the custom address works, set Supabase Auth's site URL
-  back to https://portal.chromaticmaterials.com and add it to the Pages project's custom domains.
+  (Cloudflare Pages project `chromatic-portal`, builds `main` only, no preview builds). Set-up links
+  use the address the admin's browser is on. Once the custom address works, set Supabase Auth's site URL
+  to https://portal.chromaticmaterials.com and add it to the Pages project's custom domains.
 - Loading the bank holidays automatically each year (today it's the Load from GOV.UK button).

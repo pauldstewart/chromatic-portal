@@ -40,28 +40,16 @@ export function SignIn() {
     if (err) {
       if (/banned/i.test(err.message)) setError("Your account can't be used right now. Ask a manager.");
       else if (/rate|too many/i.test(err.message)) setError("Too many tries. Wait a few minutes, then try again.");
-      else setError("That email and password don't match. Try again, or use Forgot password?");
+      else setError("That email and password don't match. Try again, or ask an admin for a new password link.");
       return;
     }
     navigate(location.state?.from ?? "/", { replace: true });
   }
 
-  async function forgot() {
+  // The portal sends no email: an admin makes a new link for them to scan.
+  function forgot() {
     setError("");
-    setInfo("");
-    if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email.trim())) {
-      setError("Type your email first, then press Forgot password?");
-      return;
-    }
-    setBusy(true);
-    const { error: err } = await supabase.auth.resetPasswordForEmail(email.trim());
-    setBusy(false);
-    if (err && /rate|too many|seconds/i.test(err.message)) {
-      setError("A link was sent a moment ago. Check your email, or try again in a minute.");
-      return;
-    }
-    // Same message whether or not the address has an account.
-    setInfo("If that email has a portal account, a link to choose a new password is on its way.");
+    setInfo("Ask an admin for a new password link. They'll show you a code to scan with your phone.");
   }
 
   return (
@@ -87,7 +75,7 @@ export function SignIn() {
           </label>
           <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 12, flexWrap: "wrap" }}>
             <label className="check"><input type="checkbox" checked={keep} onChange={(e) => setKeep(e.target.checked)} />Keep me signed in</label>
-            <button type="button" className="btn link" onClick={() => void forgot()} disabled={busy}>Forgot password?</button>
+            <button type="button" className="btn link" onClick={forgot}>Forgot password?</button>
           </div>
           <button type="submit" className="btn primary big" disabled={busy}>{busy ? "Signing in…" : "Sign in"}</button>
         </form>

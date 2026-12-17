@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
-import { supabase, plainError, sendQueuedEmails } from "../lib/supabase";
+import { supabase, plainError } from "../lib/supabase";
 import { useSession } from "../lib/session";
 import { usePublicHolidays, useSettings, yearStartOf } from "../lib/settings";
 import { addDays, formatShort, isoWeekday, leaveYearOf, todayISO } from "../lib/dates";
@@ -73,7 +73,6 @@ export function RequestLeave() {
     });
     setSending(false);
     if (error) return setError(plainError(error));
-    sendQueuedEmails();
     navigate("/leave/mine", { state: { sent: `Request sent for ${daysWord(days)}. A manager will approve it.` } });
   }
 

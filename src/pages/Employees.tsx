@@ -4,6 +4,7 @@ import { useSession } from "../lib/session";
 import { useSettings, yearStartOf } from "../lib/settings";
 import { leaveYearOf, todayISO } from "../lib/dates";
 import { formatDays, legalMinimum, partYearAllowance } from "../lib/leave";
+import { SetupLink } from "../components/SetupLink";
 
 type Employee = {
   id: string; auth_user_id: string | null; first_name: string; last_name: string; email: string | null;
@@ -15,12 +16,12 @@ type Access = "staff" | "manager" | "manager_payroll" | "payroll";
 
 type Form = {
   first: string; last: string; email: string; dob: string; address1: string; address2: string; town: string; postcode: string;
-  job: string; no: string; start: string; end: string; access: Access; admin: boolean; days: string; leave: string; sendLink: boolean;
+  job: string; no: string; start: string; end: string; access: Access; admin: boolean; days: string; leave: string;
 };
 
 const EMPTY: Form = {
   first: "", last: "", email: "", dob: "", address1: "", address2: "", town: "", postcode: "",
-  job: "", no: "", start: "", end: "", access: "staff", admin: false, days: "5", leave: "", sendLink: true,
+  job: "", no: "", start: "", end: "", access: "staff", admin: false, days: "5", leave: "",
 };
 const EMAIL = /^[^@\s]+@[^@\s]+\.[^@\s]+$/;
 
@@ -54,6 +55,8 @@ export function Employees() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [banner, setBanner] = useState<{ text: string; undo?: () => void } | null>(null);
+  // A set-up link just made, shown until Done or another person is opened. Never stored.
+  const [link, setLink] = useState<{ employeeId: string; tokenHash: string; reset: boolean } | null>(null);
   const panelRef = useRef<HTMLElement>(null);
 
   const load = useCallback(async () => {
@@ -84,7 +87,7 @@ export function Employees() {
       address1: priv?.address_line1 ?? "", address2: priv?.address_line2 ?? "", town: priv?.town ?? "", postcode: priv?.postcode ?? "",
       job: e.job_title ?? "", no: e.employee_number ?? "", start: e.start_date ?? "", end: e.end_date ?? "",
       access: accessOf(e), admin: e.is_admin, days: String(e.days_per_week),
-      leave: allowances[e.id] !== undefined ? String(allowances[e.id]) : "", sendLink: false,
+      leave: allowances[e.id] !== undefined ? String(allowances[e.id]) : "",
     });
     requestAnimationFrame(() => panelRef.current?.scrollIntoView({ behavior: "smooth", block: "start" }));
   }
@@ -124,7 +127,6 @@ export function Employees() {
     if (!Number.isFinite(daysNum) || daysNum <= 0 || daysNum > 7 || !isHalfSteps(daysNum)) return "Days worked a week should be a number from 0.5 to 7, in half days.";
     if (form.leave !== "" && (!Number.isFinite(leaveNum) || leaveNum < 0 || !isHalfSteps(leaveNum))) return "Annual leave should be in whole or half days.";
     if (form.start && form.end && form.end < form.start) return "The last day can't be before the start date.";
-    if (selected === "new" && form.sendLink && !form.email.trim()) return "Add an email address to send a set-up link, or untick the box.";
     return "";
   }
 
@@ -174,22 +176,14 @@ export function Employees() {
         if (aErr) throw aErr;
       }
 
-      let note = selected === "new" ? `${form.first.trim()} added.` : "Changes saved.";
-      if (selected === "new" && form.sendLink && email) {
-        try {
-          await callFunction("admin-users", { action: "send_link", employee_id: id });
-          note = `${form.first.trim()} added. A set-up link is on its way to ${email}.`;
-        } catch (err) {
-          note = `${form.first.trim()} added, but the email didn't send: ${(err as Error).message}`;
-        }
-      }
+      const note = selected === "new"
+        ? `${form.first.trim()} added.${email ? " When they're with you, press Make set-up link and let them scan it." : ""}`
+        : "Changes saved.";
       await load();
       setBanner({ text: note });
-      if (selected === "new") setSelected(null);
-      else {
-        const { data } = await supabase.from("employees").select("*").eq("id", id).single();
-        if (data) setSelected({ ...(data as Employee), days_per_week: Number(data.days_per_week) });
-      }
+      // Stay on the person (a new one opens for editing), so the set-up link is to hand.
+      const { data } = await supabase.from("employees").select("*").eq("id", id).single();
+      if (data) setSelected({ ...(data as Employee), days_per_week: Number(data.days_per_week) });
     } catch (err) {
       const msg = err instanceof Error && !("code" in err) ? err.message : plainError(err as { message?: string; code?: string });
       setError(msg || "That didn't work. Try again in a minute.");
@@ -198,12 +192,13 @@ export function Employees() {
     }
   }
 
-  async function sendLink(e: Employee) {
+  async function makeLink(e: Employee) {
     setBusy(true);
     setError("");
+    setLink(null);
     try {
-      const r = await callFunction<{ sent: "setup" | "reset" }>("admin-users", { action: "send_link", employee_id: e.id });
-      setBanner({ text: `${r.sent === "reset" ? "Reset" : "Set-up"} link sent to ${e.email}.` });
+      const r = await callFunction<{ token_hash: string }>("admin-users", { action: "make_link", employee_id: e.id });
+      setLink({ employeeId: e.id, tokenHash: r.token_hash, reset: !!e.password_set_at });
       await load();
       const { data } = await supabase.from("employees").select("*").eq("id", e.id).single();
       if (data) setSelected({ ...(data as Employee), days_per_week: Number(data.days_per_week) });
@@ -246,7 +241,7 @@ export function Employees() {
   const editing = selected && selected !== "new" ? selected : null;
   const pwState = !editing ? "" : !editing.email ? "No email address, so they can't sign in."
     : !editing.auth_user_id ? "Not set up yet."
-    : !editing.password_set_at ? "Set-up link sent, not used yet."
+    : !editing.password_set_at ? "Set-up link made, not used yet."
     : "Set up.";
 
   return (
@@ -386,7 +381,7 @@ export function Employees() {
 
               {selected === "new" ? (
                 <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 12, flexWrap: "wrap" }}>
-                  <label className="check"><input type="checkbox" checked={form.sendLink} onChange={(e) => set("sendLink", e.target.checked)} />Email them a link to set their password</label>
+                  <span className="small muted">After adding them, make a set-up link for them to scan.</span>
                   <span style={{ display: "flex", gap: 8 }}>
                     <button type="button" className="btn" onClick={() => setSelected(null)}>Cancel</button>
                     <button type="submit" className="btn primary" disabled={busy}>{busy ? "Saving…" : "Add employee"}</button>
@@ -396,12 +391,15 @@ export function Employees() {
                 <>
                   <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 12, flexWrap: "wrap", padding: "12px 14px", border: "1px solid var(--line-2)", borderRadius: 10 }}>
                     <div style={{ display: "flex", flexDirection: "column", gap: 2 }}><strong>Password</strong><span className="small muted">{pwState}</span></div>
-                    {editing.email && (
-                      <button type="button" className="btn" disabled={busy} onClick={() => void sendLink(editing)}>
-                        {editing.password_set_at ? "Send reset link" : "Send set-up link"}
+                    {editing.email && !editing.archived_at && (
+                      <button type="button" className="btn" disabled={busy} onClick={() => void makeLink(editing)}>
+                        {editing.password_set_at ? "Make reset link" : "Make set-up link"}
                       </button>
                     )}
                   </div>
+                  {link && link.employeeId === editing.id && (
+                    <SetupLink name={editing.first_name} reset={link.reset} tokenHash={link.tokenHash} onClose={() => setLink(null)} />
+                  )}
                   {!confirmArchive ? (
                     <div style={{ display: "flex", justifyContent: "space-between", gap: 8, flexWrap: "wrap" }}>
                       {editing.id !== me?.id

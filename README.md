@@ -12,8 +12,8 @@ own repository, Supabase project (`chromatic-portal`, London, ref
 | Website | React + TypeScript (Vite), built to `dist/`, served by Cloudflare Pages |
 | Database, sign-in, files | Supabase project `chromatic-portal` |
 | Rules | `supabase/migrations/` (tables, row-level security, leave counting) |
-| Server functions | `supabase/functions/admin-users`, `supabase/functions/bank-holidays`, `supabase/functions/send-emails` |
-| Sign-in email wording | `supabase/templates/` (applied to Supabase Auth settings) |
+| Server functions | `supabase/functions/admin-users`, `supabase/functions/bank-holidays` |
+| Sign-in email wording (not used: the portal sends no email) | `supabase/templates/` |
 
 The browser holds only the publishable key. The service key lives only in
 the server functions.

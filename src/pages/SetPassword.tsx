@@ -24,7 +24,8 @@ export function SetPassword() {
       const tokenHash = params.get("token_hash");
       const type = params.get("type");
       if (tokenHash && (type === "invite" || type === "recovery")) {
-        setIsReset(type === "recovery");
+        // Every link is a "recovery" link (so a new one cancels the last); setup=1 marks a first password.
+        setIsReset(type === "recovery" && params.get("setup") !== "1");
         // The link works once: verifying it signs the person in for this page.
         const { data, error: err } = await supabase.auth.verifyOtp({ token_hash: tokenHash, type });
         window.history.replaceState(null, "", "/set-password");
@@ -65,7 +66,7 @@ export function SetPassword() {
       setStage("ready");
       if (/pwned|leaked|breach|weak/i.test(err.message)) setError("That password has turned up in a data leak elsewhere. Choose a different one.");
       else if (/different from the old/i.test(err.message)) setError("Choose a password you haven't used here before.");
-      else setError("That didn't work. Try again, or ask a manager for a new link.");
+      else setError("That didn't work. Try again, or ask an admin for a new link.");
       return;
     }
     await supabase.rpc("mark_password_set");
@@ -81,7 +82,7 @@ export function SetPassword() {
         {stage === "expired" && (
           <>
             <h1>This link has run out</h1>
-            <p>Set-up and reset links work once and run out after 24 hours. Ask a manager to send a new one, or use Forgot password? on the sign-in page.</p>
+            <p>Password links work once and run out after 24 hours. Ask an admin to make you a new one.</p>
             <Link to="/sign-in" className="btn primary big">Go to sign in</Link>
           </>
         )}
