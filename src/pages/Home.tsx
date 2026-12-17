@@ -111,101 +111,91 @@ export function Home() {
       </div>
 
       <div className="row">
-        <section className="card wide" aria-labelledby="holiday-left">
-          <div className="card-head">
-            <h2 id="holiday-left">Holiday left · {year}</h2>
-            <Link to="/leave/mine" style={{ fontSize: 14, fontWeight: 500 }}>See my leave</Link>
-          </div>
-          {!balance ? <p className="muted">Loading…</p> : balance.allowance === 0 ? (
-            <p className="note info">Your {year} holiday allowance hasn't been set yet. A manager will add it.</p>
-          ) : (
-            <>
-              <div style={{ display: "flex", alignItems: "baseline", gap: 12, flexWrap: "wrap" }}>
-                <span className="big-number">{formatDays(balance.days_left)}</span>
-                <span style={{ fontSize: 16, color: "var(--ink-2)" }}>
-                  days left of {formatDays(total)}
-                  {balance.carried_over > 0 && <span className="muted"> ({formatDays(balance.allowance)} this year + {formatDays(balance.carried_over - balance.carried_lapsed)} carried over)</span>}
-                </span>
-              </div>
-              <div className="bar" role="img" aria-label={`${formatDays(balance.taken)} used, ${formatDays(balance.booked)} booked, ${formatDays(balance.waiting)} waiting, ${formatDays(balance.days_left)} left`}>
-                <div style={{ width: pct(balance.taken), background: "var(--ink)" }} />
-                <div style={{ width: pct(balance.booked), background: "var(--booked)" }} />
-                <div style={{ width: pct(balance.waiting), background: "var(--blue-line)" }} />
-              </div>
-              <div className="legend">
-                <span><span className="swatch" style={{ background: "var(--ink)" }} />Used {formatDays(balance.taken)}</span>
-                <span><span className="swatch" style={{ background: "var(--booked)" }} />Booked {formatDays(balance.booked)}</span>
-                <span><span className="swatch" style={{ background: "var(--blue-line)" }} />Waiting {formatDays(balance.waiting)}</span>
-                <span><span className="swatch" style={{ background: "#E9ECF1", border: "1px solid var(--field)" }} />Left {formatDays(balance.days_left)}</span>
-              </div>
-              {carriedLeft && (
-                <p className="note">Your {formatDays(balance.carried_over)} carried-over {balance.carried_over === 1 ? "day needs" : "days need"} to be used by {formatDayMonth(balance.carry_over_use_by)}.</p>
-              )}
-            </>
-          )}
-          {declined.map((r) => (
-            <p key={r.id} className="note bad">
-              Your request for {formatRange(r.start_date, r.end_date)} was declined{r.decline_reason ? `: ${r.decline_reason}` : "."}
-            </p>
-          ))}
-          {requests.length > 0 && (
-            <div className="list" style={{ borderTop: "1px solid var(--line-2)", paddingTop: 14 }}>
-              {requests.map((r) => (
-                <div className="list-row" key={r.id}>
-                  <span><strong style={{ fontWeight: 600 }}>{formatRange(r.start_date, r.end_date)}</strong> · {describe(r)}</span>
-                  <span className={`status-${r.status}`}>{STATUS[r.status]}</span>
+        <div className="col" style={{ flex: "2 1 520px" }}>
+          <section className="card" aria-labelledby="holiday-left">
+            <div className="card-head">
+              <h2 id="holiday-left">Holiday left · {year}</h2>
+              <Link to="/leave/mine" style={{ fontSize: 14, fontWeight: 500 }}>See my leave</Link>
+            </div>
+            {!balance ? <p className="muted">Loading…</p> : balance.allowance === 0 ? (
+              <p className="note info">Your {year} holiday allowance hasn't been set yet. A manager will add it.</p>
+            ) : (
+              <>
+                <div style={{ display: "flex", alignItems: "baseline", gap: 12, flexWrap: "wrap" }}>
+                  <span className="big-number">{formatDays(balance.days_left)}</span>
+                  <span style={{ fontSize: 16, color: "var(--ink-2)" }}>
+                    days left of {formatDays(total)}
+                    {balance.carried_over > 0 && <span className="muted"> ({formatDays(balance.allowance)} this year + {formatDays(balance.carried_over - balance.carried_lapsed)} carried over)</span>}
+                  </span>
                 </div>
-              ))}
-            </div>
-          )}
-        </section>
-
-        {me.is_manager && (
-          <section className="card narrow">
-            <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
-              <h2>Waiting for you</h2>
-              {waitingForMe > 0 && <span className="count">{waitingForMe}</span>}
-            </div>
-            <p className="muted">{waitingForMe === 0 ? "No leave requests to decide." : `${waitingForMe} leave ${waitingForMe === 1 ? "request needs" : "requests need"} a decision.`}</p>
-            <Link to="/approvals" className="btn" style={{ marginTop: "auto" }}>Review requests</Link>
-          </section>
-        )}
-
-        {!me.is_manager && next && (
-          <section className="card narrow">
-            <NextClosure next={next} after={after} />
-          </section>
-        )}
-      </div>
-
-      {(toRead.length > 0 || certs.length > 0) && (
-        <section className="card" aria-labelledby="docs-title">
-          <div className="card-head">
-            <h2 id="docs-title">Documents</h2>
-            <Link to="/documents" style={{ fontSize: 14, fontWeight: 500 }}>Open documents</Link>
-          </div>
-          {toRead.map((d) => (
-            <p key={d.id} className="note">
-              Please read and confirm <strong>{d.title}</strong>{d.confirm_by ? `${d.confirm_by < today ? ", which was due" : " by"} ${formatWeekdayDayMonth(d.confirm_by)}` : ""}.
-            </p>
-          ))}
-          {certs.map((c) => {
-            const ex = expiryState(c.expires_on, today);
-            return (
-              <p key={c.id} className={`note${ex?.level === "gone" ? " bad" : ""}`}>
-                {c.owner ? `${c.owner}'s` : "Your"} {c.title} {ex?.level === "gone" ? "ran out" : "runs out"} on {formatDayMonth(c.expires_on)}.
-                {!c.owner ? " Upload the new one when you have it." : ""}
+                <div className="bar" role="img" aria-label={`${formatDays(balance.taken)} used, ${formatDays(balance.booked)} booked, ${formatDays(balance.waiting)} waiting, ${formatDays(balance.days_left)} left`}>
+                  <div style={{ width: pct(balance.taken), background: "var(--ink)" }} />
+                  <div style={{ width: pct(balance.booked), background: "var(--booked)" }} />
+                  <div style={{ width: pct(balance.waiting), background: "var(--blue-line)" }} />
+                </div>
+                <div className="legend">
+                  <span><span className="swatch" style={{ background: "var(--ink)" }} />Used {formatDays(balance.taken)}</span>
+                  <span><span className="swatch" style={{ background: "var(--booked)" }} />Booked {formatDays(balance.booked)}</span>
+                  <span><span className="swatch" style={{ background: "var(--blue-line)" }} />Waiting {formatDays(balance.waiting)}</span>
+                  <span><span className="swatch" style={{ background: "#E9ECF1", border: "1px solid var(--field)" }} />Left {formatDays(balance.days_left)}</span>
+                </div>
+                {carriedLeft && (
+                  <p className="note">Your {formatDays(balance.carried_over)} carried-over {balance.carried_over === 1 ? "day needs" : "days need"} to be used by {formatDayMonth(balance.carry_over_use_by)}.</p>
+                )}
+              </>
+            )}
+            {declined.map((r) => (
+              <p key={r.id} className="note bad">
+                Your request for {formatRange(r.start_date, r.end_date)} was declined{r.decline_reason ? `: ${r.decline_reason}` : "."}
               </p>
-            );
-          })}
-        </section>
-      )}
-
-      {((me.is_manager && next) || payslip) && (
-        <div className="row">
-          {me.is_manager && next && <section className="card narrow"><NextClosure next={next} after={after} /></section>}
+            ))}
+            {requests.length > 0 && (
+              <div className="list" style={{ borderTop: "1px solid var(--line-2)", paddingTop: 14 }}>
+                {requests.map((r) => (
+                  <div className="list-row" key={r.id}>
+                    <span><strong style={{ fontWeight: 600 }}>{formatRange(r.start_date, r.end_date)}</strong> · {describe(r)}</span>
+                    <span className={`status-${r.status}`}>{STATUS[r.status]}</span>
+                  </div>
+                ))}
+              </div>
+            )}
+          </section>
+          {(toRead.length > 0 || certs.length > 0) && (
+            <section className="card" aria-labelledby="docs-title">
+              <div className="card-head">
+                <h2 id="docs-title">Documents</h2>
+                <Link to="/documents" style={{ fontSize: 14, fontWeight: 500 }}>Open documents</Link>
+              </div>
+              {toRead.map((d) => (
+                <p key={d.id} className="note">
+                  Please read and confirm <strong>{d.title}</strong>{d.confirm_by ? `${d.confirm_by < today ? ", which was due" : " by"} ${formatWeekdayDayMonth(d.confirm_by)}` : ""}.
+                </p>
+              ))}
+              {certs.map((c) => {
+                const ex = expiryState(c.expires_on, today);
+                return (
+                  <p key={c.id} className={`note${ex?.level === "gone" ? " bad" : ""}`}>
+                    {c.owner ? `${c.owner}'s` : "Your"} {c.title} {ex?.level === "gone" ? "ran out" : "runs out"} on {formatDayMonth(c.expires_on)}.
+                    {!c.owner ? " Upload the new one when you have it." : ""}
+                  </p>
+                );
+              })}
+            </section>
+          )}
+        </div>
+        <div className="col narrow-col">
+          {me.is_manager && (
+            <section className="card">
+              <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
+                <h2>Waiting for you</h2>
+                {waitingForMe > 0 && <span className="count">{waitingForMe}</span>}
+              </div>
+              <p className="muted">{waitingForMe === 0 ? "No leave requests to decide." : `${waitingForMe} leave ${waitingForMe === 1 ? "request needs" : "requests need"} a decision.`}</p>
+              <Link to="/approvals" className="btn" style={{ marginTop: "auto" }}>Review requests</Link>
+            </section>
+          )}
           {payslip && (
-            <section className="card narrow" aria-labelledby="payslip-title">
+            <section className="card" aria-labelledby="payslip-title">
               <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
                 <h2 id="payslip-title">Payslips</h2>
                 {!payslip.first_opened_at && <span className="badge-new">New</span>}
@@ -216,8 +206,9 @@ export function Home() {
               <Link to="/payslips" className="btn" style={{ marginTop: "auto" }}>{payslip.first_opened_at ? "See payslips" : "Open payslips"}</Link>
             </section>
           )}
+          {next && <section className="card"><NextClosure next={next} after={after} /></section>}
         </div>
-      )}
+      </div>
     </main>
   );
 }
@@ -229,7 +220,7 @@ function NextClosure({ next, after }: { next: { day: string; name: string }; aft
       <strong className="display" style={{ fontSize: 24 }}>{formatWeekdayDayMonth(next.day)}</strong>
       <span style={{ fontSize: 14, color: "var(--ink-2)" }}>{next.name} · closed</span>
       <span className="small muted">Comes off everyone's allowance.{after ? ` Then ${after.name}, ${formatDayMonth(after.day)}.` : ""}</span>
-      <Link to="/leave/public-holidays" style={{ fontSize: 14, fontWeight: 500 }}>All public holidays</Link>
+      <Link to="/leave/public-holidays" className="tap" style={{ fontSize: 14, fontWeight: 500 }}>All public holidays</Link>
     </>
   );
 }

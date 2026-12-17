@@ -137,7 +137,7 @@ export function MyLeave() {
           )}
           {comingUp.some((r) => r.status === "approved") && <p className="small muted">To cancel approved leave, ask a manager.</p>}
           {closuresToCome.length > 0 && (
-            <Link to="/leave/public-holidays" className="small">Plus {closuresToCome.length} public {closuresToCome.length === 1 ? "holiday" : "holidays"} to come</Link>
+            <Link to="/leave/public-holidays" className="small tap">Plus {closuresToCome.length} public {closuresToCome.length === 1 ? "holiday" : "holidays"} to come</Link>
           )}
         </section>
       </div>

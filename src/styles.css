@@ -82,7 +82,9 @@ button, input, select, textarea { font: inherit; color: inherit; }
 .btn.primary:hover { background: var(--blue-dark); border-color: var(--blue-dark); color: #fff; }
 .btn.dark { background: var(--ink); border-color: var(--ink); color: #fff; }
 .btn.danger { background: var(--red); border-color: var(--red); color: #fff; }
-.btn.link { border: 0; background: none; color: var(--blue); padding: 0 4px; min-height: 0; font-weight: 500; }
+.btn.link { border: 0; background: none; color: var(--blue); padding: 0 4px; min-height: 32px; font-weight: 500; white-space: normal; text-align: left; }
+/* Stand-alone links get a tap area too (32 px tall), not just their text. */
+.back, .card-head > a, .tap { display: inline-flex; align-items: center; min-height: 32px; }
 .btn:disabled { opacity: .5; cursor: not-allowed; }
 .btn.big { min-height: 52px; font-size: 16px; width: 100%; }
 
@@ -288,3 +290,4 @@ fieldset.plain { border: 0; margin: 0; padding: 0; min-width: 0; display: flex; 
 .doc-card.warn { border-color: #F3C9A4; background: #FFF8F1; }
 .doc-card.warn .small, .doc-card.warn .doc-type { color: var(--amber); }
 .doc-type { font-size: 12px; font-weight: 600; color: var(--muted); }
+.list-row > :last-child:not(:first-child) { margin-left: auto; text-align: right; }

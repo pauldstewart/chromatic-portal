@@ -84,6 +84,14 @@ source of the requirements; this records how they were met.
   - The design's "Health and safety" type isn't one of the document types in the brief's data
     section, so such documents go in as Policy.
 
+- Step 8, final 390 px / 1280 px pass (17 Dec 2026): every screen checked at both widths, as a
+  manager/payroll/admin and as staff. No page is wider than the screen, no page errors, and staff
+  are sent back to Home from manager and admin pages. Fixed in the pass: Home is two columns (holiday
+  and documents; then waiting for you, payslips and next closure) so no card stretches across the
+  page on its own; small stand-alone links and link buttons have a 32 px tap area; link buttons wrap
+  long names instead of widening a table; a list value that wraps stays on the right; the phone
+  menu says My leave, like the tab and the page.
+
 ## Choices made where the brief left room
 
 - Set-up links last 24 hours, not 7 days: Supabase Auth's links can't last longer than 24 hours.
@@ -112,7 +120,6 @@ source of the requirements; this records how they were met.
 
 - A way for managers to add leave for someone else (for example leave more than 31 days back).
   Request leave tells staff to ask a manager, but there is no screen for it yet.
-- Step 8: the final 390 px / 1280 px pass.
 - The brief's payroll question, which payroll software: still open. Its PDFs carry names only.
   A file with only an initial ("P Stewart") or a nickname is kept back for payroll to pick the person.
 - The portal.chromaticmaterials.com address. The site is live at https://chromatic-portal.pages.dev

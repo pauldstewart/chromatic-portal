@@ -92,7 +92,7 @@ export function Header() {
       <nav id="mobile-menu" className={`mobile-menu${menuOpen ? " open" : ""}`} aria-label="Menu">
         <Link to="/">Home</Link>
         <Link to="/leave">Leave</Link>
-        <Link to="/leave/mine" className="sub">My holidays</Link>
+        <Link to="/leave/mine" className="sub">My leave</Link>
         <Link to="/leave/request" className="sub">Request leave</Link>
         <Link to="/leave/public-holidays" className="sub">Public holidays</Link>
         <Link to="/payslips">Payslips</Link>
