@@ -27,6 +27,13 @@ source of the requirements; this records how they were met.
   for managers (approve, decline with a reason, cover, week at a glance, approved leave with Cancel,
   decided recently), and sickness recording for managers on the Leave page.
 
+- Leave emails (Paul, 17 Dec 2026: Paul and Mick both approve leave; each one's own requests go to
+  the other). A new request emails every active manager except the person asking (who, dates, days,
+  cover); a decision emails the person (dates, decision, the reason if declined). Each email is
+  queued in the database in the same step as the request or decision (migration `leave_emails`),
+  and the `send-emails` server function sends the queue after each request or decision, retrying
+  failures up to 5 times. No email carries notes, balances or pay.
+
 ## Choices made where the brief left room
 
 - Set-up links last 24 hours, not 7 days: Supabase Auth's links can't last longer than 24 hours.
@@ -53,8 +60,10 @@ source of the requirements; this records how they were met.
 
 ## Not done yet
 
-- Leave emails (request sent, approved, declined with the reason). They need Chromatic's own email
-  sender and the answer on who approves. Until then decline reasons show on the person's My leave page.
+- Turning the leave emails on: Chromatic's mail server details go in as the `send-emails` function's
+  secrets (SMTP_HOST, SMTP_USER, SMTP_PASS, EMAIL_FROM, and SMTP_PORT if not 465). Supabase blocks
+  ports 25 and 587, so the mail server must accept port 465. Until then emails wait in the queue;
+  clear the queue of test emails before switching it on.
 - A way for managers to add leave for someone else (for example leave more than 31 days back).
   Request leave tells staff to ask a manager, but there is no screen for it yet.
 - Steps 5 to 8: 2026 import, payslips, documents, final 390 px / 1280 px pass.

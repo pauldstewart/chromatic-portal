@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { supabase, plainError } from "../lib/supabase";
+import { supabase, plainError, sendQueuedEmails } from "../lib/supabase";
 import { useSession } from "../lib/session";
 import { useSettings, yearStartOf } from "../lib/settings";
 import { addDays, eachDay, formatRange, formatShort, isoWeekday, leaveYearOf, todayISO, type ISODate } from "../lib/dates";
@@ -101,6 +101,7 @@ export function Approvals() {
     if (error) return setMsg({ kind: "bad", text: plainError(error) });
     setMsg({ kind: "ok", text: `${approve ? "Approved" : "Declined"}: ${names.get(r.employee_id)}, ${formatRange(r.start_date, r.end_date)}.` });
     setSelected(null);
+    sendQueuedEmails();
     changed();
     load();
   }
@@ -292,7 +293,7 @@ function WeekGlance({ request, people, names, reason, setReason, reasonRef }: {
       {request.note && (
         <div className="quote"><span className="small muted">{who}'s note</span><span>{request.note}</span></div>
       )}
-      <label className="field">Reason if you decline (shown to {who})
+      <label className="field">Reason if you decline (sent to {who})
         <textarea ref={reasonRef} rows={2} maxLength={1000} value={reason} onChange={(e) => setReason(e.target.value)} />
       </label>
     </section>

@@ -182,4 +182,36 @@ select pg_temp.fails($$select count(*) from public.employees$$, 'permission deni
 select pg_temp.fails($$select public.team_balances(2030)$$, 'permission denied', 'anon cannot call functions');
 reset role;
 
+-- ---- Leave emails ----
+select pg_temp.check((select count(*) from private.email_outbox where kind = 'leave_request'
+  and related_id = (select id from public.leave_requests where employee_id = '10000000-0000-0000-0000-00000000000c' order by created_at limit 1)) = 2,
+  'a staff request emails both managers');
+select pg_temp.check(not exists (select 1 from private.email_outbox o join public.leave_requests r on r.id = o.related_id
+  join public.employees e on e.id = r.employee_id where o.kind = 'leave_request' and o.to_email = e.email),
+  'nobody is emailed about their own request');
+select pg_temp.check((select count(*) from private.email_outbox o join public.leave_requests r on r.id = o.related_id
+  where o.kind = 'leave_request' and r.employee_id = '10000000-0000-0000-0000-00000000000a') >= 1
+  and not exists (select 1 from private.email_outbox o join public.leave_requests r on r.id = o.related_id
+  where o.kind = 'leave_request' and r.employee_id = '10000000-0000-0000-0000-00000000000a' and o.to_email <> 'mick@example.com'),
+  'Paul''s request goes only to Mick');
+select pg_temp.check(exists (select 1 from private.email_outbox where kind = 'leave_decided' and to_email = 'chris@example.com'
+  and subject like 'Your leave is approved:%'), 'Chris is emailed the approval');
+set role authenticated; set request.jwt.claim.sub = '00000000-0000-0000-0000-00000000000c';
+select public.request_leave('holiday', '2030-09-02', '2030-09-02');
+set role authenticated; set request.jwt.claim.sub = '00000000-0000-0000-0000-00000000000b';
+select public.decide_leave((select id from public.leave_requests where start_date = '2030-09-02'), false, 'Stocktake that day');
+reset role;
+select pg_temp.check((select bool_and(body like '%Reason: Stocktake that day%' and to_email = 'chris@example.com') from private.email_outbox where subject like '%declined%'),
+  'Chris is emailed the decline with the reason');
+select pg_temp.check((select count(*) from private.email_outbox where kind = 'leave_request'
+  and related_id = (select id from public.leave_requests where start_date = '2030-09-02')) = 2, 'both managers were told about it');
+select pg_temp.check((select count(*) from public.claim_emails(5)) = 5, 'the sender can take a batch');
+select pg_temp.check((select count(*) from private.email_outbox where status = 'sending') = 5, 'batch marked as sending');
+select public.finish_email((select id from private.email_outbox where status = 'sending' limit 1));
+select pg_temp.check((select count(*) from private.email_outbox where status = 'sent') = 1, 'sent email marked sent');
+set role authenticated; set request.jwt.claim.sub = '00000000-0000-0000-0000-00000000000a';
+select pg_temp.fails($$select * from public.claim_emails(5)$$, 'permission denied', 'signed-in people cannot take emails');
+select pg_temp.fails($$select * from private.email_outbox$$, 'permission denied', 'signed-in people cannot read the email queue');
+reset role;
+
 select 'All database rule checks passed' as result;

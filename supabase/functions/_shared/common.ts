@@ -8,6 +8,10 @@ export const ALLOWED_ORIGINS = [
   "http://localhost:5173",
 ];
 
+// Where email links point. Change to https://portal.chromaticmaterials.com
+// once that address works (with Supabase Auth's site URL).
+export const PORTAL_URL = "https://chromatic-portal.pages.dev";
+
 export function corsHeaders(req: Request): Record<string, string> {
   const origin = req.headers.get("Origin") ?? "";
   const allowed = ALLOWED_ORIGINS.includes(origin) || /^https:\/\/[a-z0-9-]+\.chromatic-portal\.pages\.dev$/.test(origin);
